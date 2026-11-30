@@ -1036,3 +1036,13 @@ role-bad-id = “{ $id }”不能作为角色的标识：最多 40 个小写拉�
 role-unknown = 角色文件夹里没有角色“{ $id }”。
 role-none = 还没有选择角色：请先在 Live 中选择一个。
 role-review-no-lines = 在这个角色下还没有听到对方说的话：请先进行对话，再请求复盘。
+
+# 网络模式和浏览器登录：令牌、来源地址、无屏幕时的对话框。
+service-bad-bind = SPEECH_STUDIO_BIND={ $value }：这不是可以监听的 IP 地址
+service-bad-value = { $value }：变量已设置，但它的值不是文本
+service-network-no-token = 网络模式：监听 { $bind } 会把 API 向所有人开放。请把 { $env } 设成访问令牌（一长串随机字符），或者去掉 SPEECH_STUDIO_BIND，让服务只服务这台电脑。
+service-bad-origin = { $value }：来源地址应形如 https://host:port
+auth-token-required = 播音工作室运行在网络模式，需要访问令牌：用 { $header } 或 X-Speech-Token 传递它，或者先在浏览器里打开一次 /login?token=… 以获得 cookie { $cookie }。
+auth-origin-refused = 页面 { $origin } 不在工作室应答的地址之中。请把它加入 { $env }。
+login-bad-token = 令牌不正确。请按服务器启动时打印的样子，用 ?token=… 打开链接。
+no-gui-dialog = 这台服务器没有图形会话：系统文件选择窗口无法打开。请在请求里直接写明文件夹或路径。

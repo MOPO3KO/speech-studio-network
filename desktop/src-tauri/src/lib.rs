@@ -6,6 +6,11 @@
 //! сервис не поднимается, а окно открывается на неё; второй запуск релизной сборки на порту по
 //! умолчанию отдаёт фокус уже открытому окну.
 //!
+//! Режим «подключиться к удалённому серверу»: адрес задан (`SPEECH_STUDIO_REMOTE` или `--remote=`),
+//! встроенный сервер не поднимается вовсе, окно открывается на удалённый. Токен доступа берётся из
+//! `SPEECH_STUDIO_TOKEN` и передаётся браузеру окна один раз через `/login?token=…`: сервер ставит
+//! cookie, и дальше страница работает без правок. Без адреса — поведение как раньше, локальный режим.
+//!
 //! Где лежат ресурсы, данные, профиль WebView2 и временные файлы — решает модуль `layout`.
 
 mod layout;
@@ -16,6 +21,59 @@ use std::time::{Duration, Instant};
 
 use speech_server::service::{self, Claim};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+
+/// Куда окно подключается: удалённый сервер из окружения/аргументов или собственный на петле.
+#[derive(Clone, Debug)]
+struct Target {
+    /// Адрес без слэша на конце, например `https://studio.example:8797`.
+    base: String,
+    /// Общий токен доступа; `None` — локальный режим, токена нет.
+    token: Option<String>,
+}
+
+impl Target {
+    /// Удалённый адрес: `SPEECH_STUDIO_REMOTE` или аргумент `--remote=<адрес>` (аргумент сильнее).
+    fn remote() -> Result<Option<Target>, String> {
+        let from_args = std::env::args().find_map(|arg| arg.strip_prefix("--remote=").map(str::to_string));
+        let base = match from_args.or_else(|| std::env::var("SPEECH_STUDIO_REMOTE").ok()) {
+            Some(base) => base,
+            None => return Ok(None),
+        };
+        let base = base.trim().trim_end_matches('/').to_string();
+        if base.is_empty() {
+            return Ok(None);
+        }
+        if !(base.starts_with("http://") || base.starts_with("https://")) {
+            return Err(format!(
+                "Адрес удалённого сервера должен начинаться с http:// или https://, а получено «{base}»."
+            ));
+        }
+        let token = std::env::var("SPEECH_STUDIO_TOKEN").ok().map(|token| token.trim().to_string()).filter(|token| !token.is_empty());
+        let Some(token) = token else {
+            return Err(format!(
+                "Для удалённого сервера нужен токен доступа: задайте SPEECH_STUDIO_TOKEN (сервер в сетевом режиме не работает без него). Адрес: {base}"
+            ));
+        };
+        Ok(Some(Target { base, token: Some(token) }))
+    }
+
+    /// Адрес окна. Удалённому серверу первой страницей отдаём вход с токеном: `/login` ставит cookie
+    /// и уводит на главную, дальше страница работает как локальная.
+    fn window_url(&self) -> String {
+        match &self.token {
+            Some(token) => format!("{}/login?token={}", self.base, percent_encoding::utf8_percent_encode(token, percent_encoding::NON_ALPHANUMERIC)),
+            None => format!("{}/", self.base),
+        }
+    }
+
+    /// Этот адрес принадлежит нашей студии: ссылки внутри неё окно открывает само, не в браузере.
+    fn is_own(&self, url: &tauri::Url) -> bool {
+        match tauri::Url::parse(&self.base) {
+            Ok(base) => url.host_str() == base.host_str() && url.port_or_known_default() == base.port_or_known_default(),
+            Err(_) => false,
+        }
+    }
+}
 
 /// Ждать, пока встроенный сервер ответит на /health, или его поток не сообщит, что остановился.
 fn wait_for_own_service(port: u16, stopped: &Receiver<Result<(), String>>) -> Result<(), String> {
@@ -72,7 +130,7 @@ fn open_talk_widget(app: tauri::AppHandle, url: tauri::Url) {
             return;
         }
         let for_close = app.clone();
-        let built = WebviewWindowBuilder::new(&app, "widget", WebviewUrl::External(url))
+        let mut builder = WebviewWindowBuilder::new(&app, "widget", WebviewUrl::External(url))
             .title(speech_server::i18n::text("talk-widget-title", &[]))
             .inner_size(468.0, 120.0)
             .min_inner_size(360.0, 108.0)
@@ -81,7 +139,13 @@ fn open_talk_widget(app: tauri::AppHandle, url: tauri::Url) {
             .shadow(false)
             .always_on_top(true)
             .skip_taskbar(true)
-            .resizable(true)
+            .resizable(true);
+        // Виджет идёт на тот же удалённый сервер с самоподписанным сертификатом, а у него свой
+        // профиль WebView2 — флаг нужен и здесь, иначе окно Live останется пустым.
+        if app.state::<Shell>().target().map_or(false, |t| t.base.starts_with("https://")) {
+            builder = builder.additional_browser_args("--ignore-certificate-errors");
+        }
+        let built = builder
             .disable_drag_drop_handler()
             .on_navigation(move |target| {
                 if !target.query_pairs().any(|(key, _)| key == "close") {
@@ -108,8 +172,9 @@ fn open_talk_widget(app: tauri::AppHandle, url: tauri::Url) {
 /// портативной и дев-сборок: с ним дев-копия рядом с открытой установленной молча выходила бы, подняв
 /// старое окно. Замок нужен только релизной сборке на порту по умолчанию; дев-сборка и копия с явным
 /// `SPEECH_STUDIO_PORT` живут на своём порту, а на том же — открывают окно на уже работающий сервис.
-fn single_instance_wanted() -> bool {
-    !cfg!(debug_assertions) && !service::port_is_explicit()
+/// Клиенту удалённого сервера замок не нужен вовсе: несколько окон к одному серверу — обычное дело.
+fn single_instance_wanted(local: bool) -> bool {
+    local && !cfg!(debug_assertions) && !service::port_is_explicit()
 }
 
 /// Поднять встроенный сервис на порту или найти уже работающий. Err — текст для пользователя.
@@ -142,7 +207,7 @@ fn start_or_reuse_service(repo_root: &std::path::Path) -> Result<u16, String> {
 }
 
 /// Окружение сервера до старта: путь к onnxruntime 1.28 (PATH под движок/инструменты добавит
-/// augment_path_for_tools внутри serve_blocking).
+/// augment_path_for_tools внутри serve_blocking). Нужен только собственному сервису.
 fn setup_server_env(repo_root: &PathBuf) {
     speech_server::apply_gpu_choice(repo_root);
     if let Err(e) = speech_server::set_ort_dylib_env(repo_root, &layout::executable_directory()) {
@@ -294,20 +359,87 @@ fn hide_console_window() {
     }
 }
 
-/// The port of the studio's own service and whether the close question is on screen.
+/// The studio's own service and whether the close question is on screen.
 #[derive(Default)]
 struct Shell {
-    port: std::sync::atomic::AtomicU16,
+    /// Куда смотрит окно: свой сервис на петле или удалённый.
+    target: std::sync::RwLock<Option<Target>>,
     asking: std::sync::atomic::AtomicBool,
 }
 
-/// A call to the studio's own service on 127.0.0.1: the shell needs no HTTP client for two small requests. Answers the
-/// body of a 2xx reply.
-fn local_call(port: u16, method: &str, path: &str, body: &str) -> Result<String, String> {
+impl Shell {
+    fn set_target(&self, target: Target) {
+        *self.target.write().unwrap_or_else(|p| p.into_inner()) = Some(target);
+    }
+
+    fn target(&self) -> Option<Target> {
+        self.target.read().unwrap_or_else(|p| p.into_inner()).clone()
+    }
+}
+
+/// Разобрать адрес на хост и порт: порт из адреса, иначе стандартный для схемы (80/443).
+fn host_port(base: &str) -> Result<(String, u16), String> {
+    let (scheme, rest) = base.split_once("://").ok_or_else(|| format!("адрес без схемы: {base}"))?;
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let default = if scheme.eq_ignore_ascii_case("https") { 443 } else { 80 };
+    if let Some(inner) = authority.strip_prefix('[') {
+        // IPv6 в скобках: [::1]:8797
+        let (host, tail) = inner.split_once(']').ok_or_else(|| format!("адрес без закрывающей скобки: {base}"))?;
+        let port = tail.strip_prefix(':').map(str::parse::<u16>).transpose().map_err(|_| format!("порт в адресе не число: {base}"))?;
+        return Ok((host.to_string(), port.unwrap_or(default)));
+    }
+    match authority.rsplit_once(':') {
+        Some((host, port)) => {
+            let port = port.parse::<u16>().map_err(|_| format!("порт в адресе не число: {base}"))?;
+            Ok((host.to_string(), port))
+        }
+        None => Ok((authority.to_string(), default)),
+    }
+}
+
+/// A call to the studio's service: the shell needs no HTTP client for two small requests. Answers the body of a
+/// 2xx reply. Порт и адрес берутся из `target`; токен сетевого режима уходит заголовком, если он задан.
+fn call(target: &Target, method: &str, path: &str, body: &str) -> Result<String, String> {
+    if target.base.starts_with("https://") {
+        // Удалённый сервер говорит по самоподписанному сертификату (он делает его сам, без
+        // удостоверяющего центра). Для вспомогательных вызовов оболочки — клавиша Live,
+        // вопрос при закрытии — проверку сертификата отключаем: это её собственный сервер.
+        use ureq::tls::{RootCerts, TlsConfig};
+        let tls = TlsConfig::builder().disable_verification(true).root_certs(RootCerts::WebPki).build();
+        let agent: ureq::Agent = ureq::Agent::config_builder().tls_config(tls).build().into();
+        let mut builder = http::Request::builder()
+            .method(method)
+            .uri(format!("{}{path}", target.base))
+            .header("x-hub-skip", "1");
+        if let Some(token) = target.token.as_deref() {
+            // HTTP-клиент требует ASCII в заголовке, а токен может быть на кириллице. Сервер
+            // принимает его и в процентах, поэтому кодируем так же, как в адресе входа.
+            let safe = token.chars().all(|c| c.is_ascii()) && !token.is_empty();
+            builder = builder.header("Authorization", format!("Bearer {}", if safe { token.to_string() } else { percent_encode(token) }));
+        }
+        if !body.is_empty() {
+            builder = builder.header("Content-Type", "application/json");
+        }
+        let request = builder.body(body.to_string()).map_err(|e| e.to_string())?;
+        return match agent.run(request) {
+            Ok(mut response) => response.body_mut().read_to_string().map_err(|e| e.to_string()),
+            Err(ureq::Error::StatusCode(status)) => Err(format!("{method} {path}: {status}")),
+            Err(e) => Err(e.to_string()),
+        };
+    }
+
     use std::io::{Read, Write};
-    let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).map_err(|e| e.to_string())?;
+    let (host, port) = host_port(&target.base)?;
+    let mut stream = std::net::TcpStream::connect((host.as_str(), port)).map_err(|e| e.to_string())?;
     stream.set_read_timeout(Some(std::time::Duration::from_secs(5))).map_err(|e| e.to_string())?;
-    let request = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nx-hub-skip: 1\r\nConnection: close\r\n\r\n{body}", body.len());
+    let auth = match target.token.as_deref() {
+        Some(token) => format!("Authorization: Bearer {token}\r\n"),
+        None => String::new(),
+    };
+    let request = format!(
+        "{method} {path} HTTP/1.1\r\nHost: {host}:{port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nx-hub-skip: 1\r\n{auth}Connection: close\r\n\r\n{body}",
+        body.len()
+    );
     stream.write_all(request.as_bytes()).map_err(|e| e.to_string())?;
     let mut reply = String::new();
     stream.read_to_string(&mut reply).map_err(|e| e.to_string())?;
@@ -317,6 +449,13 @@ fn local_call(port: u16, method: &str, path: &str, body: &str) -> Result<String,
         return Err(format!("{method} {path}: {status} {rest}"));
     }
     Ok(rest.to_string())
+}
+
+/// Задач в очереди и в работе у студии, на которую смотрит окно; None — сервис не ответил.
+fn jobs_in_progress(target: &Target) -> Option<usize> {
+    let body = call(target, "GET", "/jobs", "").ok()?;
+    let parsed: serde_json::Value = serde_json::from_str(&body).ok()?;
+    Some(parsed["jobs"].as_array()?.iter().filter(|j| matches!(j["status"].as_str(), Some("queued" | "running"))).count())
 }
 
 /// Live's hotkey, Ctrl+Shift+Space from any window, as Voicebox and Discord have theirs: a tap turns the conversation's
@@ -329,15 +468,15 @@ struct TalkKey {
 const HOLD: std::time::Duration = std::time::Duration::from_millis(330);
 
 fn talk_key(app: &tauri::AppHandle, pressed: bool) {
-    let port = app.state::<Shell>().port.load(std::sync::atomic::Ordering::SeqCst);
+    let Some(target) = app.state::<Shell>().target() else { return };
     let key = app.state::<TalkKey>();
     let mut down = key.down.lock().unwrap_or_else(|p| p.into_inner());
-    let set = |muted: bool| local_call(port, "POST", "/speech/listen/mute", &format!("{{\"muted\":{muted}}}"));
+    let set = |muted: bool| call(&target, "POST", "/speech/listen/mute", &format!("{{\"muted\":{muted}}}"));
     if pressed {
         if down.is_some() {
             return;
         }
-        let state = match local_call(port, "GET", "/listen/record/live", "") {
+        let state = match call(&target, "GET", "/listen/record/live", "") {
             Ok(body) => body,
             Err(e) => return eprintln!("[ERROR] клавиша Live: состояние разговора не прочитано: {e}"),
         };
@@ -373,7 +512,7 @@ fn confirm_close(app: &tauri::AppHandle) {
     if shell.asking.swap(true, Ordering::SeqCst) {
         return;
     }
-    let running = service::jobs_in_progress(shell.port.load(Ordering::SeqCst), Duration::from_secs(2)).unwrap_or(0);
+    let running = shell.target().map(|target| jobs_in_progress(&target).unwrap_or(0)).unwrap_or(0);
     let close = running == 0
         || app
             .dialog()
@@ -431,6 +570,14 @@ pub fn run() {
     #[cfg(windows)]
     hide_console_window();
     speech_server::diagnostics::init_logging();
+    // Удалённый сервер: известен до раскладки, потому что от него зависит, нужен ли встроенный сервис.
+    let remote = match Target::remote() {
+        Ok(remote) => remote,
+        Err(message) => {
+            fatal(&message);
+            std::process::exit(1);
+        }
+    };
     let placed = match layout::resolve().and_then(|l| layout::apply_environment(&l).map(|_| l)) {
         Ok(l) => l,
         Err(e) => layout::fatal(&e),
@@ -438,7 +585,9 @@ pub fn run() {
     let repo_root = placed.server_root;
     speech_server::diagnostics::log_to_file(&repo_root);
     speech_server::ensure_library_path(&repo_root);
-    setup_server_env(&repo_root);
+    if remote.is_none() {
+        setup_server_env(&repo_root);
+    }
     // Маршрут прокси до проверки обновлений: сервер ставит его в своём потоке, без гарантии, что раньше.
     speech_server::init_proxy_route(&repo_root);
     // the exit handler re-syncs launch-on-login, so a setting changed during a session is in force by the next login
@@ -448,7 +597,7 @@ pub fn run() {
     service::set_app_version(context.package_info().version.to_string());
 
     let mut builder = tauri::Builder::default();
-    if single_instance_wanted() {
+    if single_instance_wanted(remote.is_none()) {
         // Первым: второй запуск должен уйти до остальной настройки, отдав фокус открытому окну.
         // Сервис поднимается только в .setup(), который Tauri зовёт после setup плагинов: второй
         // запуск выходит здесь, не тронув порт, и сервер живёт в процессе, чьё окно останется.
@@ -484,14 +633,20 @@ pub fn run() {
             Some(vec!["--autostarted"]),
         ))
         .setup(move |app| {
-            // axum-бэкенд поднимается В ЭТОМ ЖЕ процессе на фоновом потоке — ОДИН exe, без speech-server.exe-сайдкара.
-            // Окно открывается только после ответа /health, чтобы не встать на пустую страницу.
-            let port = match start_or_reuse_service(&repo_root) {
-                Ok(p) => p,
-                Err(message) => {
-                    fatal(&message);
-                    app.handle().exit(1);
-                    return Ok(());
+            // Удалённый сервер: встроенный не поднимаем вовсе, окно сразу открывается на него.
+            let target = match &remote {
+                Some(target) => target.clone(),
+                None => {
+                    // axum-бэкенд поднимается В ЭТОМ ЖЕ процессе на фоновом потоке — ОДИН exe, без speech-server.exe-сайдкара.
+                    // Окно открывается только после ответа /health, чтобы не встать на пустую страницу.
+                    match start_or_reuse_service(&repo_root) {
+                        Ok(port) => Target { base: format!("http://127.0.0.1:{port}"), token: None },
+                        Err(message) => {
+                            fatal(&message);
+                            app.handle().exit(1);
+                            return Ok(());
+                        }
+                    }
                 }
             };
             app.manage(Shell::default());
@@ -511,21 +666,23 @@ pub fn run() {
                     eprintln!("[ERROR] клавиша Live Ctrl+Shift+Space занята другой программой: {e}");
                 }
             }
-            app.state::<Shell>().port.store(port, std::sync::atomic::Ordering::SeqCst);
+            app.state::<Shell>().set_target(target.clone());
             // launch-on-login in force per the voice gate's setting; on an autostart launch with the gate on and a
             // voice enrolled, open Live now so the owner can just start talking
             sync_autostart(&app.handle(), &repo_root);
             if std::env::args().any(|a| a == "--autostarted") && gate_config(&repo_root).1 {
-                if let Err(e) = local_call(port, "POST", "/speech/listen", "{}") {
+                if let Err(e) = call(&target, "POST", "/speech/listen", "{}") {
                     eprintln!("[ERROR] автозапуск: Live не открылся: {e}");
                 }
             }
-            let url = format!("http://127.0.0.1:{port}/");
+            let url = target.window_url();
             // Иконка бандла для GUI-окна: без явной установки окно оставалось пустым в ALT+TAB/панели задач
             // (иконка висела на консольном окне). Ставим её на само GUI-окно.
             let icon = app.default_window_icon().cloned();
             let (for_tabs, for_links, for_widget) = (app.handle().clone(), app.handle().clone(), app.handle().clone());
-            let win = WebviewWindowBuilder::new(
+            let for_new = target.clone();
+            let for_nav = target.clone();
+            let mut builder = WebviewWindowBuilder::new(
                 app,
                 "main",
                 WebviewUrl::External(url.parse().expect("валидный URL")),
@@ -533,26 +690,32 @@ pub fn run() {
             .title(format!("Speech Studio {}", app.package_info().version))
             .inner_size(1600.0, 1040.0)
             .min_inner_size(1280.0, 800.0)
-            .resizable(true)
+            .resizable(true);
+            // Удалённый сервер говорит по HTTPS с самоподписанным сертификатом (он делает его сам,
+            // без удостоверяющего центра). Без этого флага WebView2 страницу не откроет вовсе.
+            // Флаг действует только в режиме удалённого сервера: локальное окно работает по HTTP.
+            if target.token.is_some() && target.base.starts_with("https://") {
+                builder = builder.additional_browser_args("--ignore-certificate-errors");
+            }
+            let win = builder
             // Tauri v2 по умолчанию перехватывает OS-drop файлов -> HTML5 onDrop в дропзоне НЕ срабатывает
             // (юзеры жаловались «перетаскивание не работает»). Отключаем перехват -> webview сам ловит drop.
             .disable_drag_drop_handler()
             // WebView2 молча глотает target="_blank" и window.open, если у окна нет обработчика новых окон.
-            .on_new_window(move |target, _features| {
-                let own = target.host_str() == Some("127.0.0.1") && target.port() == Some(port);
-                if own && target.query_pairs().any(|(key, _)| key == "widget") {
-                    open_talk_widget(for_widget.clone(), target);
+            .on_new_window(move |url, _features| {
+                if for_new.is_own(&url) && url.query_pairs().any(|(key, _)| key == "widget") {
+                    open_talk_widget(for_widget.clone(), url);
                 } else {
-                    open_in_browser(&for_tabs, &target);
+                    open_in_browser(&for_tabs, &url);
                 }
                 tauri::webview::NewWindowResponse::Deny
             })
-            .on_navigation(move |target| {
-                let own = target.host_str() == Some("127.0.0.1") && target.port() == Some(port);
-                if own || !matches!(target.scheme(), "http" | "https") {
+            .on_navigation(move |url| {
+                // Ссылки внутри студии (свой сервер или удалённый) окно открывает само; чужие — в браузере.
+                if for_nav.is_own(&url) || !matches!(url.scheme(), "http" | "https") {
                     return true;
                 }
-                open_in_browser(&for_links, target);
+                open_in_browser(&for_links, &url);
                 false
             })
             .build()?;

@@ -1,4 +1,6 @@
-//! Точка входа speech-server: поднимает axum на 127.0.0.1:8797 (порт env SPEECH_STUDIO_PORT).
+//! Точка входа speech-server: поднимает axum на адресе `SPEECH_STUDIO_BIND` (по умолчанию 127.0.0.1) и порту
+//! `SPEECH_STUDIO_PORT` (по умолчанию 8797). Адрес вне петли включает сетевой режим, а он без
+//! `SPEECH_STUDIO_TOKEN` не стартует: API не должен открыться всем, кто видит порт.
 //! Корень репо резолвится из env SPEECH_STUDIO_ROOT, иначе — рабочий каталог процесса.
 
 use speech_server::service::{self, Claim};
@@ -16,14 +18,22 @@ async fn main() -> anyhow::Result<()> {
         tracing::error!("the process did not join its job object: sidecars are stopped only by their own destructors");
     }
 
-    let repo_root = std::env::var("SPEECH_STUDIO_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| std::env::current_dir().expect("cwd"));
+    let repo_root = speech_server::service::settings().data_dir(&std::env::current_dir().expect("cwd"));
     speech_server::diagnostics::log_to_file(&repo_root);
+
+    // Испорченный файл настроек останавливает запуск: молча работать с догадками опаснее,
+    // чем сказать, что файл неверный.
+    if let Some(error) = speech_server::service::settings_error() {
+        anyhow::bail!("{error}");
+    }
     speech_server::ensure_library_path(&repo_root);
 
+    // Режим доступа читается до открытия порта: в сетевом режиме без токена дальше идти некуда.
+    let access = speech_server::Access::from_env().map_err(anyhow::Error::msg)?;
+    speech_server::service::install_access(access.clone());
+    let bind = access.bind();
     let port = service::listen_port().map_err(anyhow::Error::msg)?;
-    let listener = match tokio::task::spawn_blocking(move || service::claim_port(port, Duration::from_secs(20))).await? {
+    let listener = match tokio::task::spawn_blocking(move || service::claim_addr(bind, port, Duration::from_secs(20))).await? {
         Ok(Claim::Bound(l)) => l,
         Ok(Claim::AlreadyRunning(r)) => anyhow::bail!(
             "Speech Studio {} is already running on 127.0.0.1:{port} ({}, repo_root={}); not starting a second service",
@@ -50,7 +60,13 @@ async fn main() -> anyhow::Result<()> {
         state.workspace.display(),
         state.web_root
     );
+    if access.network() {
+        tracing::info!("network mode: token required, CORS origins: {:?}", access.origins());
+        if speech_server::no_gui() {
+            tracing::info!("no graphical session: system dialogs answer 501 instead of opening a window");
+        }
+    }
 
-    tracing::info!("listening on http://{}", listener.local_addr()?);
+    tracing::info!("listening on http://{}/", listener.local_addr()?);
     serve(state, listener).await
 }

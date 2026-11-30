@@ -1237,3 +1237,13 @@ role-bad-id = «{ $id }» não pode ser o identificador de um papel: até 40 let
 role-unknown = Não há nenhum papel «{ $id }» na pasta de papéis.
 role-none = Nenhum papel foi escolhido: escolha um primeiro no Live.
 role-review-no-lines = Neste papel ainda não se ouviu nada da pessoa: tenha primeiro a conversa e depois peça a análise.
+
+# Modo de rede e entrada pelo navegador: token, origens, diálogos sem ecrã.
+service-bad-bind = SPEECH_STUDIO_BIND={ $value }: não é um endereço IP onde escutar
+service-bad-value = { $value }: a variável está definida mas o valor não é texto
+service-network-no-token = Modo de rede: escutar em { $bind } abriria a API a todos. Defina { $env } com um token secreto (uma longa sequência aleatória), ou remova SPEECH_STUDIO_BIND para servir apenas este computador.
+service-bad-origin = { $value }: uma origem deve parecer https://host:port
+auth-token-required = O estúdio funciona em modo de rede e exige o token de acesso: envie-o como { $header }, como X-Speech-Token, ou abra uma vez /login?token=… no navegador para receber o cookie { $cookie }.
+auth-origin-refused = A página { $origin } não está entre os endereços a que o estúdio responde. Adicione-a a { $env }.
+login-bad-token = Token errado. Abra a ligação com ?token=… exatamente como o servidor a imprimiu ao arrancar.
+no-gui-dialog = Este servidor não tem sessão gráfica: o seletor de arquivos do sistema não pode abrir. Indique a pasta ou o caminho no próprio pedido.

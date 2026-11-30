@@ -1237,3 +1237,13 @@ role-bad-id = « { $id } » ne peut pas être l'identifiant d'un rôle : jusqu'�
 role-unknown = Il n'y a pas de rôle « { $id } » dans le dossier des rôles.
 role-none = Aucun rôle n'est choisi : choisissez-en un d'abord dans Live.
 role-review-no-lines = Rien n'a encore été entendu de la personne dans ce rôle : tenez d'abord la conversation, puis demandez son bilan.
+
+# Mode réseau et connexion depuis le navigateur : jeton, origines, dialogues sans écran.
+service-bad-bind = SPEECH_STUDIO_BIND={ $value } : ce n'est pas une adresse IP d'écoute
+service-bad-value = { $value } : la variable est définie mais sa valeur n'est pas du texte
+service-network-no-token = Mode réseau : écouter sur { $bind } ouvrirait l'API à tout le monde. Définissez { $env } avec un jeton secret (une longue chaîne aléatoire), ou retirez SPEECH_STUDIO_BIND pour ne servir que cet ordinateur.
+service-bad-origin = { $value } : une origine doit ressembler à https://host:port
+auth-token-required = Le studio tourne en mode réseau et exige son jeton d'accès : envoyez-le en { $header }, en X-Speech-Token, ou ouvrez une fois /login?token=… dans le navigateur pour recevoir le cookie { $cookie }.
+auth-origin-refused = La page { $origin } ne fait pas partie des adresses auxquelles le studio répond. Ajoutez-la à { $env }.
+login-bad-token = Jeton incorrect. Ouvrez le lien avec ?token=… exactement comme le serveur l'a affiché au démarrage.
+no-gui-dialog = Ce serveur n'a pas de session graphique : le sélecteur de fichiers du système ne peut pas s'ouvrir. Indiquez le dossier ou le chemin dans la requête elle-même.

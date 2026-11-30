@@ -125,8 +125,12 @@ pub(super) async fn setup_open_models(State(st): State<AppState>) -> Response {
 }
 
 /// POST /setup/browse — открыть нативный диалог выбора папки и импортировать оттуда готовые веса (без
-/// докачки): {picked, imported, files, errors, status}.
+/// докачки): {picked, imported, files, errors, status}. Без экрана — 501 и подсказка задать путь вручную
+/// (`/setup/import {path}`).
 pub(super) async fn setup_browse(State(st): State<AppState>, Json(body): Json<Value>) -> Response {
+    if crate::app::no_gui() {
+        return crate::app::dialog_unavailable();
+    }
     let root = st.repo_root.clone();
     let only = body.get("id").and_then(|v| v.as_str()).map(|s| s.to_string());
     let res = tokio::task::spawn_blocking(move || {

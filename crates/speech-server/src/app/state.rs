@@ -37,6 +37,8 @@ pub struct AppState {
     pub downloads: Downloads,
     /// Загрузки видео по ссылке (yt-dlp), тоже мимо GPU-очереди; состояние — в /url/fetches.
     pub fetches: Fetches,
+    /// Кому открыт API: локальный или сетевой режим, общий токен и разрешённые источники браузера.
+    pub access: super::guard::Access,
 }
 impl AppState {
     pub fn new(repo_root: impl AsRef<Path>) -> Self {
@@ -84,6 +86,9 @@ impl AppState {
             .unwrap_or_else(|_| repo_root.join("voices"));
         let downloads = Downloads::open(&repo_root);
         let fetches = Fetches::open(&repo_root, &workspace);
+        // Режим доступа: строгий отказ сетевого режима без токена делает main.rs до открытия порта. Здесь
+        // берём уже вычисленный режим (или вычисляем из окружения; ошибка видна в логе, режим — локальный).
+        let access = super::guard::access().clone();
         AppState {
             repo_root,
             workspace,
@@ -99,6 +104,7 @@ impl AppState {
             voices_dir,
             downloads,
             fetches,
+            access,
         }
     }
 

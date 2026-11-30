@@ -29,6 +29,7 @@ use axum::Router;
 mod tests;
 
 pub fn build_router(state: AppState) -> Router {
+    let access = state.access.clone();
     journal::open(&state.repo_root);
     tts_host::watch_idle(state.models_root.clone());
     let api = Router::new()
@@ -255,7 +256,8 @@ pub fn build_router(state: AppState) -> Router {
     // counted before the MCP tools take the router, so an agent's calls count as the features they use
     let api = hub::track(api);
     tools::install(api.clone());
-    api.route("/mcp", post(mcp::handle))
+    let guarded = api
+        .route("/mcp", post(mcp::handle))
         .route("/mcp/status", get(tools::status))
         .route("/mcp/window", get(tools::window_events))
         .route(
@@ -264,6 +266,9 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route("/mcp/window/focus", post(tools::window_focus))
         .route("/mcp/agent-llm/v1/chat/completions", post(tools::agent_llm))
-        .layer(guard::cors())
-        .layer(axum::middleware::from_fn(guard::origin_guard))
+        .layer(guard::cors(&access))
+        .layer(axum::middleware::from_fn_with_state(access.clone(), guard::origin_guard));
+    // Вход в сетевой режим из браузера: стоит вне сторожа, потому что сам ставит cookie с токеном.
+    guarded.merge(axum::Router::new().route("/login", get(guard::login)))
 }
+

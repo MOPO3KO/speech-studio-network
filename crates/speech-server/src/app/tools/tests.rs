@@ -105,6 +105,11 @@ const NOT_TOOLS: &[(&str, &str, &str)] = &[
         "/listen/record/start",
         "the microphone is turned on only by the person, with their button in the window",
     ),
+    (
+        "GET",
+        "/login",
+        "the browser's own sign-in page: it sets the access cookie for a person opening the link, no agent's call",
+    ),
 ];
 
 /// Arguments for every property of a tool, and one set more for each other choice of an enum.

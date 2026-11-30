@@ -1402,8 +1402,12 @@ pub async fn export_reveal(State(st): State<AppState>, AxPath((pid, file)): AxPa
 }
 
 /// POST /projects/{pid}/exports/{file}/save-as — системный диалог «Сохранить как» и копия туда; отмена — `{path: null}`.
+/// На сервере без экрана диалога нет: 501 и понятный текст.
 pub async fn export_save_as(State(st): State<AppState>, AxPath((pid, file)): AxPath<(String, String)>) -> Response {
     let Some(src) = export_path(&st, &pid, &file) else { return refuse(StatusCode::NOT_FOUND, "no_file", file) };
+    if crate::app::no_gui() {
+        return crate::app::dialog_unavailable();
+    }
     let ext = Path::new(&file).extension().and_then(|e| e.to_str()).unwrap_or("").to_string();
     let name = file.clone();
     let picked = tokio::task::spawn_blocking(move || {
@@ -1432,7 +1436,14 @@ pub async fn exports_to_folder(State(st): State<AppState>, AxPath(pid): AxPath<S
     let files: Vec<String> = body.get("files").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
     let folder = match body.get("folder").and_then(Value::as_str) {
         Some(f) => Some(std::path::PathBuf::from(f)),
-        None => tokio::task::spawn_blocking(|| rfd::FileDialog::new().set_title(t!("export-pick-folder")).pick_folder()).await.ok().flatten(),
+        None => {
+            // Без папки в теле её выбирает человек в системном диалоге; на сервере без экрана диалога нет
+            // (501), а папку можно назвать в теле запроса.
+            if crate::app::no_gui() {
+                return crate::app::dialog_unavailable();
+            }
+            tokio::task::spawn_blocking(|| rfd::FileDialog::new().set_title(t!("export-pick-folder")).pick_folder()).await.ok().flatten()
+        }
     };
     let Some(folder) = folder else { return Json(json!({ "folder": null })).into_response() };
     let src = st.workspace.join(&pid).join("exports");

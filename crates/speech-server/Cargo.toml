@@ -59,10 +59,24 @@ lzma-rust2 = { version = "0.25", default-features = false, features = ["std", "o
 # монитор ресурсов: GPU через NVML, RAM/CPU через sysinfo.
 nvml-wrapper = "0.13"
 sysinfo = "0.40"
+# Настройки запуска в файле: сервер читает speech-studio.toml (адрес, порт, токен, данные).
+toml = "1"
+# HTTPS для сетевого режима: браузеру нужен защищённый контекст (crypto.randomUUID),
+# иначе интерфейс не отрисовывается. Сертификат самоподписанный, генерируется при старте.
+tokio-rustls = "0.26"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rcgen = "0.14"
+rustls-pemfile = "2"
+# Соединение по TLS: axum поверх hyper (стандартный путь для HTTPS в axum).
+hyper = { version = "1", features = ["http1", "http2", "server"] }
+hyper-util = { version = "0.1", features = ["server", "server-auto", "service", "tokio"] }
 # запись голоса с микрофона (нативный cpal + hound-WAV).
 cpal = "0.18"
 # нативный диалог выбора папки (импорт готовых моделей без докачки; на Windows — Win32, без GTK).
-rfd = "0.18"
+# На Linux по умолчанию rfd тянет wayland-client и требует headers libwayland-dev, которых на серверной
+# машине может не быть: там берём backend xdg-portal (общается через D-Bus или zenity), без wayland/GTK.
+# Windows и macOS остаются со своим штатным backend (Win32 / AppKit), поэтому нативное окно не страдает;
+# объявление — в разделе платформенных зависимостей ниже.
 # content-addressable per-stage кэш (analyze::cache): лёгкий, чистый хэш без C-зависимостей.
 # Префикс-хэш длинных wav (первые+последние N байт + размер) — быстрый ключ инвалидации стадий.
 blake3 = "1"
@@ -118,6 +132,15 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Securit
 # Linux: CUDA driver API из libcuda.so.1 (hw.rs) через dlopen.
 [target.'cfg(not(windows))'.dependencies]
 libc = "0.2"
+
+# Нативный выбор папки: на Linux backend xdg-portal (без wayland/GTK headers — важно для серверной машины
+# без графических dev-пакетов), на Windows/macOS — штатный Win32/AppKit. Диалоги на сервере без экрана
+# всё равно не вызываются (app/desktop.rs отвечает 501).
+[target.'cfg(target_os = "linux")'.dependencies]
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+rfd = "0.18"
 
 [dev-dependencies]
 # Поддельный HTTP-сервер для тестов провайдеров.

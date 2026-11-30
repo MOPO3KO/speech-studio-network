@@ -21,9 +21,63 @@ use crate::AppState;
 pub const APP_ID: &str = "speech-studio";
 pub const DEFAULT_PORT: u16 = 8797;
 pub const PORT_ENV: &str = "SPEECH_STUDIO_PORT";
+/// Адрес прослушивания; по умолчанию петля (поведение как раньше). Не петля — сетевой режим.
+pub const BIND_ENV: &str = "SPEECH_STUDIO_BIND";
+/// Общий токен доступа: в сетевом режиме обязателен, иначе сервис не стартует.
+pub const TOKEN_ENV: &str = "SPEECH_STUDIO_TOKEN";
+/// Источники браузера через запятую, которым разрешён CORS; пусто — только локальные.
+pub const ORIGINS_ENV: &str = "SPEECH_STUDIO_ALLOWED_ORIGINS";
 
 static APP_VERSION: OnceLock<String> = OnceLock::new();
 static LISTEN_PORT: OnceLock<u16> = OnceLock::new();
+
+/// Настройки запуска, прочитанные один раз: файл настроек и переменные окружения.
+/// Читается до открытия порта, поэтому ошибка в файле видна сразу и понятным текстом.
+static SETTINGS: OnceLock<crate::app::settings::Settings> = OnceLock::new();
+
+/// Ошибка чтения настроек, если файл есть но испорчен: запуск должен остановиться,
+/// а не идти с догадками (иначе сервер откроется не там или без токена).
+static SETTINGS_ERROR: OnceLock<Option<String>> = OnceLock::new();
+
+/// Прочитать настройки (один раз за жизнь процесса).
+pub fn settings() -> &'static crate::app::settings::Settings {
+    if let Some(Some(error)) = SETTINGS_ERROR.get() {
+        tracing::error!("{error}");
+    }
+    SETTINGS.get_or_init(|| match crate::app::settings::Settings::load() {
+        Ok(settings) => {
+            let _ = SETTINGS_ERROR.set(None);
+            if let Some(path) = &settings.from {
+                tracing::info!("настройки запуска взяты из {}", path.display());
+            }
+            settings
+        }
+        Err(error) => {
+            let _ = SETTINGS_ERROR.set(Some(error));
+            crate::app::settings::Settings::default()
+        }
+    })
+}
+
+/// Ошибка настроек для остановки запуска: Some, если файл испорчен.
+pub fn settings_error() -> Option<String> {
+    let _ = settings();
+    SETTINGS_ERROR.get().cloned().flatten()
+}
+
+/// Адрес прослушивания: из файла настроек, иначе переменная окружения, иначе петля.
+pub fn bind_ip() -> Result<std::net::IpAddr, String> {
+    settings().bind()
+}
+
+fn parse_bind(value: Option<&str>) -> Result<std::net::IpAddr, String> {
+    match value.map(str::trim) {
+        None | Some("") => Ok(std::net::Ipv4Addr::LOCALHOST.into()),
+        Some(s) => s
+            .parse::<std::net::IpAddr>()
+            .map_err(|_| t!("service-bad-bind", value = format!("{BIND_ENV}={s}"))),
+    }
+}
 
 /// Версия приложения знает только оболочка (tauri.conf.json); вызывается до старта сервиса.
 pub fn set_app_version(version: impl Into<String>) {
@@ -35,15 +89,9 @@ pub fn app_version() -> &'static str {
     APP_VERSION.get().map(String::as_str).unwrap_or(env!("CARGO_PKG_VERSION"))
 }
 
-/// Порт сервиса: `SPEECH_STUDIO_PORT`, иначе 8797. Неразборчивое значение — ошибка, а не молчаливый дефолт.
+/// Порт сервиса: из файла настроек, иначе переменная окружения, иначе 8797.
 pub fn listen_port() -> Result<u16, String> {
-    match std::env::var(PORT_ENV) {
-        Ok(v) => parse_port(Some(&v)),
-        Err(std::env::VarError::NotPresent) => parse_port(None),
-        Err(std::env::VarError::NotUnicode(v)) => {
-            Err(t!("service-bad-port", value = format!("{PORT_ENV}={v:?}")))
-        }
-    }
+    settings().port()
 }
 
 /// Порт задан явно: `SPEECH_STUDIO_PORT` непуст (пустое значение — тот же дефолт, что и отсутствие).
@@ -209,19 +257,26 @@ impl std::fmt::Display for PortBusy {
 
 impl std::error::Error for PortBusy {}
 
-fn bind_loopback(port: u16) -> std::io::Result<TcpListener> {
-    TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port))
+/// Слушатель на адресе из `SPEECH_STUDIO_BIND` (по умолчанию петля). Сетевой адрес и токен обязателен —
+/// проверяется в `Access`, но и здесь порт не открывается без токена.
+fn bind(addr: std::net::IpAddr, port: u16) -> std::io::Result<TcpListener> {
+    TcpListener::bind(std::net::SocketAddr::new(addr, port))
 }
 
 const PROBE_TIMEOUT: Duration = Duration::from_millis(1500);
 
-/// Занять порт сервиса. Если на нём уже отвечает Speech Studio — вернуть её. Если порт держит кто-то
+/// Занять порт сервиса на петле. Если на нём уже отвечает Speech Studio — вернуть её. Если порт держит кто-то
 /// ещё, повторять до `patience`: закрытая только что студия отпускает порт не сразу.
 pub fn claim_port(port: u16, patience: Duration) -> Result<Claim, PortBusy> {
+    claim_addr(Ipv4Addr::LOCALHOST.into(), port, patience)
+}
+
+/// Занять порт на адресе из `SPEECH_STUDIO_BIND`; остальное — как у петли.
+pub fn claim_addr(addr: std::net::IpAddr, port: u16, patience: Duration) -> Result<Claim, PortBusy> {
     let started = Instant::now();
     loop {
         // Сначала bind, потом вопрос: connect на закрытый порт loopback в Windows ждёт повторов SYN.
-        let error = match bind_loopback(port) {
+        let error = match bind(addr, port) {
             Ok(l) => return Ok(Claim::Bound(l)),
             Err(e) => e,
         };
@@ -265,6 +320,14 @@ pub fn jobs_in_progress(port: u16, timeout: Duration) -> Option<usize> {
 
 pub(crate) fn record_port(port: u16) {
     let _ = LISTEN_PORT.set(port);
+    // Порт и имена машины нужны сторожу, чтобы узнавать свою же страницу, открытую
+    // по сетевому адресу: без этого интерфейс получал бы отказ на собственные запросы.
+    crate::app::guard::remember_own_names(port);
+}
+
+/// Запомнить режим доступа до сборки роутера: его читает и `AppState::new` для тестов и встраивания.
+pub fn install_access(access: crate::app::guard::Access) {
+    crate::app::guard::install(access);
 }
 
 /// The port this server listens on, once it does.
@@ -285,6 +348,19 @@ mod tests {
         for bad in ["0", "abc", "70000", "-1", "8793x"] {
             let e = parse_port(Some(bad)).expect_err(bad);
             assert!(e.contains(PORT_ENV) && e.contains(bad), "{e}");
+        }
+    }
+
+    #[test]
+    fn the_bind_address_defaults_to_the_loop() {
+        assert_eq!(parse_bind(None), Ok(std::net::Ipv4Addr::LOCALHOST.into()));
+        assert_eq!(parse_bind(Some("")), Ok(std::net::Ipv4Addr::LOCALHOST.into()));
+        assert_eq!(parse_bind(Some(" 0.0.0.0 ")), Ok(std::net::Ipv4Addr::UNSPECIFIED.into()));
+        assert_eq!(parse_bind(Some("192.0.2.10")).map(|ip| ip.to_string()), Ok("192.0.2.10".to_string()));
+        assert_eq!(parse_bind(Some("::1")).map(|ip| ip.to_string()), Ok("::1".to_string()));
+        for bad in ["localhost", "192.0.2", "0.0.0.0:8797"] {
+            let e = parse_bind(Some(bad)).expect_err(bad);
+            assert!(e.contains(BIND_ENV) && e.contains(bad), "{e}");
         }
     }
 

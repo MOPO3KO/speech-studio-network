@@ -1237,3 +1237,13 @@ role-bad-id = «{ $id }» no puede ser el identificador de un rol: hasta 40 letr
 role-unknown = No hay ningún rol «{ $id }» en la carpeta de roles.
 role-none = No hay ningún rol elegido: elija uno primero en Live.
 role-review-no-lines = Con este rol aún no se ha oído nada de la persona: mantenga primero la conversación y pida después su análisis.
+
+# Modo de red y entrada desde el navegador: token, orígenes, diálogos sin pantalla.
+service-bad-bind = SPEECH_STUDIO_BIND={ $value }: no es una dirección IP donde escuchar
+service-bad-value = { $value }: la variable está definida pero su valor no es texto
+service-network-no-token = Modo de red: escuchar en { $bind } abriría la API a todos. Defina { $env } con un token secreto (una cadena larga y aleatoria), o quite SPEECH_STUDIO_BIND para servir solo a este equipo.
+service-bad-origin = { $value }: un origen debe verse como https://host:port
+auth-token-required = El estudio funciona en modo de red y exige su token de acceso: envíelo como { $header }, como X-Speech-Token, o abra una vez /login?token=… en el navegador para obtener la cookie { $cookie }.
+auth-origin-refused = La página { $origin } no está entre las direcciones a las que responde el estudio. Añádala a { $env }.
+login-bad-token = Token incorrecto. Abra el enlace con ?token=… exactamente como el servidor lo imprimió al arrancar.
+no-gui-dialog = Este servidor no tiene sesión gráfica: el selector de archivos del sistema no puede abrirse. Indique la carpeta o la ruta en la propia petición.

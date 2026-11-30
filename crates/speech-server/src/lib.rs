@@ -21,9 +21,10 @@ mod wake_word;
 
 pub use app::flush_hub_on_exit;
 pub use app::{
-    apply_gpu_choice, augment_path_for_tools, build_router, diagnostics, ensure_library_path, init_proxy_route, serve, serve_blocking, service,
-    set_ort_dylib_env, AppState,
+    apply_gpu_choice, augment_path_for_tools, build_router, diagnostics, ensure_library_path, init_proxy_route, serve, serve_blocking,
+    service, set_ort_dylib_env, AppState,
 };
+pub use app::{desktop::no_gui, guard::Access};
 pub use dub_llm::net;
 pub use engines::models::apply_faces_backend;
 pub use jobs::JobQueue;

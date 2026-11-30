@@ -2,6 +2,49 @@
 
 <img src="frontend/public/favicon.svg" width="72" alt="Speech Studio logo"/>
 
+# Speech Studio — сетевая версия (клиент-сервер)
+
+**Это доработка [Speech Studio](https://github.com/timoncool/speech-studio) автора timoncool:**
+серверная часть работает как отдельная служба без графического окна и доступна по сети,
+а подключаться к ней можно из браузера с любого компьютера или из настольного приложения.
+Интерфейс, движки и все возможности взяты из оригинального проекта без переписывания.
+
+> ### Происхождение проекта — читать обязательно
+>
+> **Оригинальный проект:** [timoncool/speech-studio](https://github.com/timoncool/speech-studio)
+> — автор [timoncool](https://github.com/timoncool), лицензия MIT (см. [LICENSE](LICENSE)).
+>
+> **Что здесь изменено:** только способ запуска и доступа. Сервер вынесен в отдельную
+> программу без окна, получил сетевой режим с токеном доступа и HTTPS, настройки вынесены
+> в файл. Настольное приложение научилось подключаться к серверу на другой машине.
+>
+> **Что взято без изменений:** интерфейс (React) переиспользован целиком, ни один компонент
+> не переписан. Движки озвучки и распознавания (Rust + C++: Higgs Audio, Parakeet,
+> CrisperWhisper, BSRoformer и другие) — из оригинального проекта.
+>
+> **Все заслуги — автору оригинала.** Здесь не создан новый продукт: это тот же Speech Studio,
+> у которого изменён способ запуска. Пожалуйста, поддержите оригинальный проект:
+> поставьте звезду, сообщите о проблемах движков и интерфейса автору, а не сюда.
+>
+> **Что сообщать сюда:** только вопросы сетевого режима, файла настроек, HTTPS и подключения
+> настольного клиента к удалённому серверу — то есть то, что добавлено этой доработкой.
+>
+> **Лицензия:** MIT, как у оригинала. Условия лицензии и права автора сохранены.
+
+**Как запустить, как настроить и как работать рядом с оригинальной студией:**
+[docs/СЕТЕВОЙ-РЕЖИМ.md](docs/СЕТЕВОЙ-РЕЖИМ.md).
+
+</div>
+
+---
+
+Ниже — описание оригинального проекта, оно сохранено без изменений: всё это по-прежнему
+верно для этой версии, потому что интерфейс и движки те же.
+
+<div align="center">
+
+<img src="frontend/public/favicon.svg" width="72" alt="Speech Studio logo"/>
+
 # Speech Studio
 
 **Free, offline AI voice studio for Windows, macOS (Apple silicon) and Linux — voice any text with cloned and built-in voices, and turn recordings into text with the speakers. Russian done right: numbers in their cases, stress marks, «ё» and homographs. 100% local, zero Python: one native app (Rust + C++ on CUDA, Vulkan or Metal); every model and engine downloads with a button.**

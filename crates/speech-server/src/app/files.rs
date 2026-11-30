@@ -23,12 +23,16 @@ pub(crate) fn open_folder(dir: &Path) -> std::io::Result<()> {
 
 /// POST /pick-folder — нативный диалог выбора папки (rfd). Возвращает {dir} или {dir:null} при отмене.
 /// Для batch-экспорта: юзер выбирает ОДНУ папку назначения, дальше save-output кладёт туда все файлы.
-pub(super) async fn pick_folder() -> Json<Value> {
+/// На сервере без экрана окна показать некому: 501 и понятный текст.
+pub(super) async fn pick_folder() -> Response {
+    if super::no_gui() {
+        return super::dialog_unavailable();
+    }
     let dir = tokio::task::spawn_blocking(|| rfd::FileDialog::new().set_title(t!("export-pick-folder")).pick_folder())
         .await
         .ok()
         .flatten();
-    Json(json!({ "dir": dir.map(|d| d.to_string_lossy().into_owned()) }))
+    Json(json!({ "dir": dir.map(|d| d.to_string_lossy().into_owned()) })).into_response()
 }
 
 /// Открыть проводник/файловый менеджер с ВЫДЕЛЕННЫМ файлом (не плеер). Windows: explorer /select.

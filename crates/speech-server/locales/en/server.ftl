@@ -1243,3 +1243,13 @@ role-bad-id = «{ $id }» cannot be a role's id: up to 40 lowercase Latin letter
 role-unknown = There is no role «{ $id }» in the roles folder.
 role-none = No role is in play: take one in Live first.
 role-review-no-lines = Nothing was heard from the person under this role yet: hold the conversation first, then ask for its review.
+
+# Network mode and browser sign-in: token, origins, dialogs without a screen.
+service-bad-bind = SPEECH_STUDIO_BIND={ $value }: not an IP address to listen on
+service-bad-value = { $value }: the variable is set but its value is not text
+service-network-no-token = Network mode: listening on { $bind } would open the API to everyone. Set { $env } to a secret token (a long random string), or leave SPEECH_STUDIO_BIND unset to serve this computer only.
+service-bad-origin = { $value }: an origin must be like https://host:port
+auth-token-required = This studio runs in network mode and needs its access token: send it as { $header }, as X-Speech-Token, or open /login?token=… once in the browser to get the { $cookie } cookie.
+auth-origin-refused = The page at { $origin } is not among the addresses this studio serves. Add it to { $env }.
+login-bad-token = Wrong token. Open the link with ?token=… exactly as the server printed it at startup.
+no-gui-dialog = This server has no graphical session: the system file picker cannot open. Name the folder or path in the request itself instead.
