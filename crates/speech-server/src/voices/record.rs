@@ -118,14 +118,18 @@ fn begin(path: &std::path::Path, device: Option<String>, test: bool) -> Result<(
             Err(e) => return Err(t!("record-create-wav", error = e.to_string())),
         };
         rate_cell().store(crate::app::browser_mic::RATE, Ordering::Relaxed);
-        let chunk = crate::app::browser_mic::chunk();
+        // Приёмник забираем один раз: он отдаёт порции по мере прихода, без провалов.
+        let Some(rx) = crate::app::browser_mic::take_receiver() else {
+            return Err("микрофон браузера не открыт".to_string());
+        };
         std::thread::spawn(move || {
+            let mut taker = crate::app::browser_mic::Taker::new();
             let mut quiet_since: Option<std::time::Instant> = None;
             loop {
                 if stop_rx.try_recv().is_ok() {
                     break;
                 }
-                let part = crate::app::browser_mic::take(chunk);
+                let (part, quiet) = taker.next(&rx);
                 let mut loudest = 0f32;
                 for &v in &part {
                     let clamped = v.clamp(-1.0, 1.0);
@@ -138,10 +142,10 @@ fn begin(path: &std::path::Path, device: Option<String>, test: bool) -> Result<(
                 if let Some(to) = tap_cell().lock().ok().as_deref().and_then(Option::as_ref) {
                     let _ = to.send(part);
                 }
-                // Страница пропала (закрыли вкладку, потеряли сеть): звук перестал приходить.
-                // Заканчиваем запись сами, иначе файл рос бы бесконечно тишиной, а студия
-                // продолжала бы думать, что микрофон работает.
-                if crate::app::browser_mic::lost() {
+                // Страница пропала (закрыли вкладку, потеряли сеть): звук перестал приходить
+                // дольше четырёх секунд. Заканчиваем запись сами, иначе файл рос бы тишиной,
+                // а студия продолжала бы думать, что микрофон работает.
+                if quiet && crate::app::browser_mic::lost() {
                     quiet_since.get_or_insert_with(std::time::Instant::now);
                     if quiet_since.is_some_and(|at| at.elapsed() > std::time::Duration::from_secs(1)) {
                         tracing::warn!("микрофон браузера пропал: запись завершается сама");
@@ -149,7 +153,7 @@ fn begin(path: &std::path::Path, device: Option<String>, test: bool) -> Result<(
                         crate::app::browser_mic::end();
                         break;
                     }
-                } else {
+                } else if !quiet {
                     quiet_since = None;
                 }
             }

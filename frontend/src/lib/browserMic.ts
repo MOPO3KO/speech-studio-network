@@ -75,18 +75,44 @@ function makeMicSource(path: string): MicSource {
     for (const fn of listeners) fn(text);
   };
 
-  /** Микрофоны этого компьютера. Названия видны только после того, как браузер разрешил микрофон. */
+  /**
+   * Микрофоны этого компьютера с названиями из системы.
+   *
+   * Названия браузер показывает только после того, как пользователь разрешил микрофон. До
+   * разрешения список приходит без имён — именно из-за этого в интерфейсе появлялось «Микрофон 1».
+   * Поэтому здесь: если есть устройства без имени, один раз просим разрешение и перечитываем.
+   * Разрешение после первого раза запоминается браузером, повторно окно не появляется.
+   */
   const devices = async () => {
-    const all = await navigator.mediaDevices.enumerateDevices();
-    return all
-      .filter((d) => d.kind === "audioinput")
-      .map((d, i) => ({ id: d.deviceId, label: d.label || `Микрофон ${i + 1}` }));
+    const read = async () => {
+      const all = await navigator.mediaDevices.enumerateDevices();
+      return all.filter((d) => d.kind === "audioinput");
+    };
+    let list = await read();
+    if (list.some((d) => !d.label)) {
+      // Просим доступ, сразу закрываем поток: нужны только названия, а не запись.
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        for (const track of stream.getTracks()) track.stop();
+        list = await read();
+      } catch {
+        // Пользователь не дал доступ: останутся названия по порядку, но список всё равно честный.
+      }
+    }
+    return list.map((d, i) => ({
+      id: d.deviceId,
+      // «Устройство по умолчанию системы» — это первая запись, браузер помечает её deviceId = "default".
+      label: d.label || (d.deviceId === "default" ? `Микрофон по умолчанию ${i + 1}` : `Микрофон ${i + 1}`),
+    }));
   };
 
   /**
-   * Сборка порции звука. Браузер пишет со своей частотой и, бывает, в двух каналах. Приводим к
-   * моно и к 16 000 в секунду простым усреднением по соседним отсчётам — распознаванию так и надо,
-   * а на слух это неотличимо.
+   * Приведение к нужной частоте с усреднением по соседним отсчётам.
+   *
+   * Раньше здесь брался ближайший отсчёт — при понижении частоты с 48 000 до 16 000 это
+   * выбрасывало два отсчёта из трёх, и звук получался рваным, будто речь с паузами. Усреднение
+   * сохраняет всё, что было в звуке, и не даёт таких провалов — на слух и для распознавания
+   * разницы с настоящим микрофоном нет.
    */
   const resample = (frames: Float32Array, rate: number, channels: number) => {
     const mono = new Float32Array(frames.length / channels);
@@ -98,12 +124,23 @@ function makeMicSource(path: string): MicSource {
     if (rate === TARGET_RATE) return mono;
     const step = rate / TARGET_RATE;
     const out = new Float32Array(Math.floor(mono.length / step));
-    for (let i = 0; i < out.length; i++) out[i] = mono[Math.floor(i * step)] ?? 0;
+    for (let i = 0; i < out.length; i++) {
+      const from = Math.floor(i * step);
+      const to = Math.min(mono.length, Math.floor((i + 1) * step));
+      let sum = 0;
+      for (let k = from; k < to; k++) sum += mono[k];
+      out[i] = to > from ? sum / (to - from) : mono[from] ?? 0;
+    }
     return out;
   };
 
-  /** Отправка порции серверу. Заголовок `X-Speech-Mic` говорит серверу, что это звук микрофона. */
-  const push = async (samples: Float32Array) => {
+  /**
+   * Отправка порции серверу. Порции уходят строго одна за другой: если отправить их наперегонки,
+   * сервер получит звук не в том порядке, и в записи появятся перестановки — на слух это те же
+   * перебои. Поэтому каждая следующая отправка ждёт предыдущую.
+   */
+  let sending: Promise<void> = Promise.resolve();
+  const push = (samples: Float32Array) => {
     if (!running || samples.length === 0) return;
     let loudest = 0;
     for (let i = 0; i < samples.length; i++) {
@@ -117,16 +154,15 @@ function makeMicSource(path: string): MicSource {
       const v = Math.max(-1, Math.min(1, samples[i]));
       view.setInt16(i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
     }
-    try {
-      await fetch(path, {
+    sending = sending
+      .then(() => fetch(path, {
         method: "POST",
         headers: { "Content-Type": "application/octet-stream", "X-Speech-Mic": "pcm16" },
         body,
         credentials: "same-origin",
-      });
-    } catch (e) {
-      say(e);
-    }
+      }))
+      .then(() => undefined)
+      .catch(say);
   };
 
   const start = async (deviceId?: string) => {
@@ -145,7 +181,10 @@ function makeMicSource(path: string): MicSource {
 
     ctx = new AudioContext({ sampleRate: nativeRate });
     const source = ctx.createMediaStreamSource(stream);
-    const processor = ctx.createScriptProcessor(2048, channels, 1);
+    // Буфер обработки: 1024 отсчёта при родной частоте — это около 20 мс на 48 кГц и 64 мс на
+    // 16 кГц. Меньше буфер — ровнее поток; 2048 давала порции по 128 мс, и сервер ждал их дольше
+    // своего шага, отчего в записи были рывки.
+    const processor = ctx.createScriptProcessor(1024, channels, 1);
     processor.onaudioprocess = (event) => {
       const frames = event.inputBuffer.getChannelData(0);
       void push(resample(frames, ctx?.sampleRate ?? nativeRate, channels));

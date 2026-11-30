@@ -821,6 +821,12 @@ const NO_WINDOW_SECS: u32 = 5;
 static GUARDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// While the microphone is on, turns it off once no window of the studio has been open for `NO_WINDOW_SECS`.
+///
+/// A window counts as open either by holding the studio's event stream (`listening`) or by sending
+/// sound from its own microphone: a browser page that records through `/record/mic/feed` keeps the
+/// microphone busy deliberately, and turning it off five seconds into the recording would cut the
+/// take. Sound that stops arriving is handled where the recording reads it (the browser feed ends on
+/// its own after `browser_mic::LOST_AFTER`).
 pub fn guard_mic(workspace: std::path::PathBuf) {
     if GUARDED.swap(true, std::sync::atomic::Ordering::Relaxed) {
         return;
@@ -828,7 +834,8 @@ pub fn guard_mic(workspace: std::path::PathBuf) {
     tokio::spawn(async move {
         let mut gone = 0;
         while crate::voices::record::in_use().is_some() {
-            gone = if crate::speech::live::listening() { 0 } else { gone + 1 };
+            let window = crate::speech::live::listening() || crate::app::browser_mic::active();
+            gone = if window { 0 } else { gone + 1 };
             if gone >= NO_WINDOW_SECS {
                 tracing::warn!("no window of the studio is open: the microphone is turned off");
                 LISTENING.store(false, std::sync::atomic::Ordering::Relaxed);
