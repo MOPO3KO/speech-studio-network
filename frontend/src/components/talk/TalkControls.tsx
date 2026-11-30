@@ -8,6 +8,7 @@ import { SETTINGS_CHANGED, useChanged } from "../../lib/mcpBridge";
 import { voiceGateApi } from "../../lib/voiceGate";
 import { aloudPlayback, onLiveEvents } from "../../lib/livePlayback";
 import { talkApi } from "../../lib/talk";
+import { openMicSource } from "../../lib/browserMic";
 import { errorText } from "../../lib/voices";
 import LevelMeter from "./LevelMeter";
 import VoicePicker from "../speech/VoicePicker";
@@ -225,7 +226,7 @@ type SettingsTab = "mic" | "voice" | "speaker";
 function TalkSettings({ running, relisten, test }: { running: boolean; relisten: () => void; test: boolean }) {
   const { t } = useTranslation();
   const prefs = useTalkPrefs();
-  const [devices, setDevices] = useState<string[] | null>(null);
+  const [devices, setDevices] = useState<{ id: string; label: string }[] | null>(null);
   const { speakers, name } = useSpeakers();
   const [problem, setProblem] = useState<string | null>(null);
   const [hearing, setHearing] = useState(false);
@@ -242,7 +243,11 @@ function TalkSettings({ running, relisten, test }: { running: boolean; relisten:
   const endTest = useRef<() => Promise<void>>(() => Promise.resolve());
 
   useEffect(() => {
-    api.recordDevices().then((d) => setDevices(d.devices), (e: unknown) => { setDevices([]); setProblem(errorText(e)); });
+    // Список микрофонов — этого компьютера, а не машины с сервером.
+    openMicSource("/speech/listen/feed").devices().then(
+      (d: { id: string; label: string }[]) => setDevices(d),
+      (e: unknown) => { setDevices([]); setProblem(errorText(e)); },
+    );
     return () => tester.current?.close();
   }, []);
 
@@ -266,7 +271,13 @@ function TalkSettings({ running, relisten, test }: { running: boolean; relisten:
   }, [running, hearing, test, prefs.device, round]);
 
   useEffect(() => {
-    const id = window.setInterval(() => { talkApi.level().then((l) => { micPeak.current = l.level; }, () => { micPeak.current = 0; }); }, 50);
+    // Уровень берём из браузера: звук здесь, а не на сервере. Во время проверки микрофона
+    // страница сама открывает микрофон, поэтому уровень есть и там.
+    const id = window.setInterval(() => {
+      const browser = openMicSource("/speech/listen/feed").level();
+      if (browser > 0) { micPeak.current = browser; return; }
+      talkApi.level().then((l) => { micPeak.current = l.level; }, () => { micPeak.current = 0; });
+    }, 50);
     return () => window.clearInterval(id);
   }, []);
 
@@ -307,7 +318,7 @@ function TalkSettings({ running, relisten, test }: { running: boolean; relisten:
         <span>{t("talk.device")}</span>
         <select value={prefs.device} disabled={hearing} onChange={(e) => { setTalkPrefs({ device: e.target.value }); relisten(); }} className={field} {...named(t("talk.device"))}>
           <option value="">{t("talk.deviceDefault")}</option>
-          {devices?.map((d) => <option key={d} value={d}>{d}</option>)}
+          {devices?.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
         </select>
         <LevelMeter peak={() => micPeak.current} label={t("talk.inputLevel")} />
         <span className="flex items-center justify-between gap-2">

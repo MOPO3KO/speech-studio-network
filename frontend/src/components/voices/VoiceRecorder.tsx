@@ -8,11 +8,12 @@ import { named } from "../../lib/a11y";
 import { useEscapeLayer } from "../../lib/escape";
 import { errorText } from "../../lib/voices";
 import { followJob } from "../../lib/followJob";
+import { openMicSource, type MicSource } from "../../lib/browserMic";
 
 /** Record a voice from a microphone: device, level, name; on stop the voice gets cleaned (if chosen) and its text recognised. */
 export default function VoiceRecorder({ clean, onClose, onRecorded }: { clean: boolean; onClose: () => void; onRecorded: (name: string) => void }) {
   const { t } = useTranslation();
-  const [devices, setDevices] = useState<string[] | null>(null);
+  const [devices, setDevices] = useState<{ id: string; label: string }[] | null>(null);
   const [device, setDevice] = useState("");
   const [name, setName] = useState("");
   const [recording, setRecording] = useState(false);
@@ -21,10 +22,14 @@ export default function VoiceRecorder({ clean, onClose, onRecorded }: { clean: b
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<number | null>(null);
   const started = useRef(0);
+  const mic = useRef<MicSource | null>(null);
 
+  // Микрофоны этого компьютера: страница берёт звук сама, сервер его принимает по сети.
+  // Никаких устройств сервера в списке нет — иначе выбрать было бы нечего.
   useEffect(() => {
-    api.recordDevices().then((d) => { setDevices(d.devices); setDevice(d.devices[0] ?? ""); }, (e: unknown) => { setDevices([]); setError(errorText(e)); });
-    return () => { if (timer.current) window.clearInterval(timer.current); };
+    mic.current ??= openMicSource("/record/mic/feed", { onError: (e) => setError(e) });
+    mic.current.devices().then((d: { id: string; label: string }[]) => { setDevices(d); setDevice(d[0]?.id ?? ""); }, (e: unknown) => { setDevices([]); setError(errorText(e)); });
+    return () => { if (timer.current) window.clearInterval(timer.current); mic.current?.stop(); };
   }, []);
 
   const stopTimer = () => { if (timer.current) window.clearInterval(timer.current); timer.current = null; };
@@ -32,13 +37,17 @@ export default function VoiceRecorder({ clean, onClose, onRecorded }: { clean: b
     setError(null);
     if (!(await askCloneTerms())) return;
     try {
-      const r = await api.recordStart(name.trim(), device || undefined);
-      if (!r.ok) { setError(r.error ?? t("voices.recordFailed")); return; }
+      // Сначала открываем микрофон браузера и начинаем присылать звук, потом просим сервер начать
+      // запись: так первая порция уже лежит в приёмнике, и файл не начинается с тишины.
+      await mic.current?.start(device || undefined);
+      const r = await api.recordStart(name.trim(), device ? `browser:${device}` : "browser:");
+      if (!r.ok) { mic.current?.stop(); setError(r.error ?? t("voices.recordFailed")); return; }
       setRecording(true);
       started.current = Date.now();
       timer.current = window.setInterval(() => {
         setSeconds(Math.floor((Date.now() - started.current) / 1000));
-        api.recordLevel().then((l) => setLevel(l.level), (e: unknown) => setError(errorText(e)));
+        // Уровень считает страница: звук здесь, а не на сервере.
+        setLevel(mic.current?.level() ?? 0);
       }, 120);
     } catch (e) { setError(errorText(e)); }
   };
@@ -46,8 +55,11 @@ export default function VoiceRecorder({ clean, onClose, onRecorded }: { clean: b
     stopTimer();
     setRecording(false);
     setLevel(0);
+    // Сначала останавливаем серверную запись (она дописывает принятый звук в файл), затем
+    // закрываем микрофон страницы: иначе последние порции не попадут в файл.
     try {
       const r = await api.recordStop({ clean, transcribe: true });
+      mic.current?.stop();
       onRecorded(r.name);
       if (r.level_problem) setError(r.level_problem);
       else onClose();
@@ -69,7 +81,7 @@ export default function VoiceRecorder({ clean, onClose, onRecorded }: { clean: b
             className="mt-1 w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-2.5 py-1.5 text-[13px] text-[var(--color-text)]">
             {devices === null && <option>…</option>}
             {devices?.length === 0 && <option value="">{t("voices.noDevices")}</option>}
-            {devices?.map((d) => <option key={d} value={d}>{d}</option>)}
+            {devices?.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
           </select>
         </label>
         <label className="block text-[12px] text-[var(--color-muted)]">{t("voices.name")}

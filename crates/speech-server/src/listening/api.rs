@@ -131,6 +131,16 @@ pub async fn record_start(State(st): State<AppState>, headers: HeaderMap, body: 
     if !matches!(engine.as_str(), "" | "parakeet" | "nemotron" | "whisper") {
         return refuse(StatusCode::BAD_REQUEST, "bad_engine", t!("listen-live-engine", engine = engine));
     }
+    // Звук может прийти из браузера: тогда устройство этой машины не используется.
+    let from_browser = crate::app::browser_mic::active()
+        || crate::app::browser_mic::open()
+        || device.as_deref().is_some_and(|d| d.starts_with("browser:"));
+    if from_browser && !crate::app::browser_mic::open() {
+        crate::app::browser_mic::begin();
+    }
+    if from_browser {
+        crate::app::browser_mic::set_active(true);
+    }
     if live {
         if let Err(r) = live_parts(&st, &engine).await {
             return r;
@@ -142,7 +152,8 @@ pub async fn record_start(State(st): State<AppState>, headers: HeaderMap, body: 
         return refuse(StatusCode::INTERNAL_SERVER_ERROR, "io", format!("{}: {e}", dir.display()));
     }
     let path = dir.join("source.wav");
-    match joined(tokio::task::spawn_blocking(move || crate::voices::record::start(&path, device)).await) {
+    let picked = if from_browser { None } else { device };
+    match joined(tokio::task::spawn_blocking(move || crate::voices::record::start(&path, picked)).await) {
         Ok(Ok(())) => {
             if live {
                 let (root, models) = (st.repo_root.clone(), st.models_root.clone());

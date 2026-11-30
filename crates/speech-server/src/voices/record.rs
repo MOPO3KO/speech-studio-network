@@ -107,6 +107,58 @@ fn begin(path: &std::path::Path, device: Option<String>, test: bool) -> Result<(
     let thread_path = path_buf.clone();
     let (stop_tx, stop_rx) = std::sync::mpsc::channel::<()>();
     let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Result<(), String>>();
+
+    // Микрофон из браузера сильнее файла и сильнее устройства этой машины: если страница уже
+    // присылает звук, пишем её звук. Так клиент-серверное решение работает с микрофоном того
+    // компьютера, где открыт браузер, а не с устройством сервера.
+    if crate::app::browser_mic::active() {
+        let spec = hound::WavSpec { channels: 1, sample_rate: crate::app::browser_mic::RATE, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+        let mut writer = match hound::WavWriter::create(&thread_path, spec) {
+            Ok(w) => w,
+            Err(e) => return Err(t!("record-create-wav", error = e.to_string())),
+        };
+        rate_cell().store(crate::app::browser_mic::RATE, Ordering::Relaxed);
+        let chunk = crate::app::browser_mic::chunk();
+        std::thread::spawn(move || {
+            let mut quiet_since: Option<std::time::Instant> = None;
+            loop {
+                if stop_rx.try_recv().is_ok() {
+                    break;
+                }
+                let part = crate::app::browser_mic::take(chunk);
+                let mut loudest = 0f32;
+                for &v in &part {
+                    let clamped = v.clamp(-1.0, 1.0);
+                    let _ = writer.write_sample((clamped * i16::MAX as f32) as i16);
+                    if clamped.abs() > loudest {
+                        loudest = clamped.abs();
+                    }
+                }
+                peak_cell().store(loudest.min(1.0).to_bits(), Ordering::Relaxed);
+                if let Some(to) = tap_cell().lock().ok().as_deref().and_then(Option::as_ref) {
+                    let _ = to.send(part);
+                }
+                // Страница пропала (закрыли вкладку, потеряли сеть): звук перестал приходить.
+                // Заканчиваем запись сами, иначе файл рос бы бесконечно тишиной, а студия
+                // продолжала бы думать, что микрофон работает.
+                if crate::app::browser_mic::lost() {
+                    quiet_since.get_or_insert_with(std::time::Instant::now);
+                    if quiet_since.is_some_and(|at| at.elapsed() > std::time::Duration::from_secs(1)) {
+                        tracing::warn!("микрофон браузера пропал: запись завершается сама");
+                        crate::app::browser_mic::set_active(false);
+                        crate::app::browser_mic::end();
+                        break;
+                    }
+                } else {
+                    quiet_since = None;
+                }
+            }
+            let _ = writer.finalize();
+        });
+        *guard = Some(RecState { stop_tx, path: path_buf, test, since: std::time::Instant::now() });
+        return Ok(());
+    }
+
     if let Ok(file) = std::env::var("SPEECH_STUDIO_MIC_FILE") {
         let (samples, sr) = crate::audio::wavio::read_mono_f32(std::path::Path::new(&file))?;
         tracing::warn!("the microphone is the file {file} (SPEECH_STUDIO_MIC_FILE)");
@@ -237,6 +289,12 @@ pub fn stop() -> Result<std::path::PathBuf, String> {
     let _ = st.stop_tx.send(());
     std::thread::sleep(std::time::Duration::from_millis(200));
     peak_cell().store(0, Ordering::Relaxed);
+    // Звук из браузера больше не нужен: закрываем приёмник, чтобы порции старого микрофона не
+    // попали в следующую запись. Страница закроет свой микрофон сама.
+    if crate::app::browser_mic::active() {
+        crate::app::browser_mic::set_active(false);
+        crate::app::browser_mic::end();
+    }
     Ok(st.path)
 }
 

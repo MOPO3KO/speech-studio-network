@@ -7,6 +7,7 @@ use crate::app::{
     guard,
     hub,
     journal,
+    mic_feed,
     openai_api,
     secrets_api,
     service,
@@ -79,6 +80,8 @@ pub fn build_router(state: AppState) -> Router {
         .route("/hw/snapshot", get(hw_snapshot))
         .route("/record/devices", get(record_devices))
         .route("/record/level", get(record_level))
+        .route("/record/mic/feed", post(mic_feed::feed))
+        .route("/record/mic/state", get(mic_feed::state))
         .route("/record/start", post(record_start))
         .route("/record/stop", post(record_stop))
         .route("/record/test", post(record_test))
@@ -187,6 +190,7 @@ pub fn build_router(state: AppState) -> Router {
             get(say_api::state).post(say_api::text).delete(say_api::stop),
         )
         .route("/speech/listen", post(say_api::listen_start).delete(say_api::listen_stop))
+        .route("/speech/listen/feed", post(mic_feed::feed))
         .route("/speech/listen/next", get(say_api::listen_next))
         .route("/speech/listen/metrics", get(say_api::listen_metrics))
         .route("/speech/listen/lines", get(say_api::listen_lines))

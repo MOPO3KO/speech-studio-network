@@ -3,6 +3,7 @@ import { api, type McpStatus } from "../../lib/api";
 import { aloudPlayback, onLiveEvents } from "../../lib/livePlayback";
 import { receiveTalkFeed } from "../../lib/talkFeed";
 import { setTalkPrefs, talkPrefs } from "../../lib/talkPrefs";
+import { openMicSource, type MicSource } from "../../lib/browserMic";
 import { talkApi, type HeardLine } from "../../lib/talk";
 import { useAfterDownload } from "../../lib/useAfterDownload";
 import { errorText } from "../../lib/voices";
@@ -98,20 +99,29 @@ export function useTalk({ fed }: { fed: boolean }) {
 
   const { waiting: fetching, caught } = useAfterDownload(setError);
   const again = useRef<() => void>(() => undefined);
+  // Микрофон компьютера, где открыт браузер: разговор идёт на сервер, но звук берётся здесь.
+  // Серверной звуковой карты для разговора не нужно вовсе.
+  const mic = useRef<MicSource | null>(null);
   const listen = useCallback(async () => {
     const { lang, device, asr } = talkPrefs();
     try {
-      const r = await talkApi.listenStart(lang, device || undefined, asr || undefined);
+      mic.current ??= openMicSource("/speech/listen/feed", { onError: setError });
+      // Открываем микрофон и начинаем присылать звук до старта разговора: первые слова не теряются.
+      await mic.current.start(device || undefined);
+      const r = await talkApi.listenStart(lang, device ? `browser:${device}` : "browser:", asr || undefined);
       if (r.turn?.note) setError(r.turn.note);
       setRunning(true);
       setMuted(false);
     } catch (e) {
+      mic.current?.stop();
       if (!caught(e, () => again.current())) setError(errorText(e));
     }
   }, [caught]);
   useEffect(() => {
     again.current = () => { void listen(); };
   }, [listen]);
+  // Страница закрывается или перезагружается: освобождаем микрофон, иначе он останется висеть.
+  useEffect(() => () => { mic.current?.stop(); }, []);
 
   const toggleMic = useCallback(async () => {
     setError(null);
@@ -120,6 +130,8 @@ export function useTalk({ fed }: { fed: boolean }) {
       // ending the conversation ends what the agent is saying too, as hanging up a call does
       await talkApi.silence();
       await talkApi.listenStop();
+      // Сервер дописал принятый звук в файл — теперь можно закрыть микрофон страницы.
+      mic.current?.stop();
       setRunning(false);
       setPartial("");
     } catch (e) {

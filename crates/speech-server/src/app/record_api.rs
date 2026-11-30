@@ -113,7 +113,23 @@ pub(super) async fn record_start(State(st): State<AppState>, headers: HeaderMap,
     }
     let name = voice_library::free_name(&st.voices_dir, &base);
     let path = st.voices_dir.join(format!("{name}.wav"));
-    match tokio::task::spawn_blocking(move || record::start(&path, device)).await {
+    // Страница может присылать звук своего микрофона: тогда запись идёт из браузера, и устройство
+    // этой машины не нужно вовсе. Если страница ещё не начала присылать звук, приёмник всё равно
+    // открываем — первая порция придёт сразу после этого ответа, и запись её уже ждёт.
+    let from_browser = crate::app::browser_mic::active() || crate::app::browser_mic::open() || device_is_browser(&device);
+    if from_browser {
+        if !crate::app::browser_mic::open() {
+            crate::app::browser_mic::begin();
+        }
+        crate::app::browser_mic::set_active(true);
+    }
+    let started = if from_browser {
+        // Пишем звук из браузера: файл создаётся сразу, звук дописывается по мере прихода.
+        tokio::task::spawn_blocking(move || record::start(&path, None)).await
+    } else {
+        tokio::task::spawn_blocking(move || record::start(&path, device)).await
+    };
+    match started {
         Ok(Ok(())) => {
             say_api::guard_mic(st.workspace.clone());
             Json(json!({ "ok": true, "name": name }))
@@ -121,6 +137,12 @@ pub(super) async fn record_start(State(st): State<AppState>, headers: HeaderMap,
         Ok(Err(e)) => Json(json!({ "ok": false, "error": e })),
         Err(e) => Json(json!({ "ok": false, "error": e.to_string() })),
     }
+}
+
+/// Устройство, которое называет браузер: страница передаёт `browser:<id>` вместо имени устройства
+/// этой машины. Так студия понимает, что звук придёт по сети, а не с локальной звуковой карты.
+fn device_is_browser(device: &Option<String>) -> bool {
+    device.as_deref().is_some_and(|d| d.starts_with("browser:"))
 }
 
 /// POST /record/stop {clean?, transcribe?} — остановить запись: голос получает карточку (свой голос, с

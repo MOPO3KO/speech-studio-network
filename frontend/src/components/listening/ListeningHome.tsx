@@ -17,6 +17,7 @@ import UrlImport from "../UrlImport";
 import Hint, { Tip } from "../Hint";
 import UndoToast from "../UndoToast";
 import { useAfterDownload } from "../../lib/useAfterDownload";
+import { openMicSource, type MicSource } from "../../lib/browserMic";
 
 const START = "listen.start";
 
@@ -234,7 +235,7 @@ function nowMs(): number {
 
 function MicRecorder({ lang, onDone, onError }: { lang: string; onDone: (pid: string, project: ListenProject) => void; onError: (e: string) => void }) {
   const { t } = useTranslation();
-  const [devices, setDevices] = useState<string[] | null>(null);
+  const [devices, setDevices] = useState<{ id: string; label: string }[] | null>(null);
   const [device, setDevice] = useState("");
   const [recording, setRecording] = useState(false);
   const [level, setLevel] = useState(0);
@@ -244,34 +245,41 @@ function MicRecorder({ lang, onDone, onError }: { lang: string; onDone: (pid: st
   const [partial, setPartial] = useState<{ start: number; text: string } | null>(null);
   const timer = useRef<number | null>(null);
   const polls = useRef(0);
+  const mic = useRef<MicSource | null>(null);
+  // Микрофон этого компьютера, а не машины, где запущен сервер. Разговор Live идёт на его адрес
+  // приёма: звук попадает и в запись проекта, и в распознавание по ходу речи.
   useEffect(() => {
-    api.recordDevices().then((d) => { setDevices(d.devices); setDevice(d.devices[0] ?? ""); }, () => setDevices([]));
-    return () => { if (timer.current) window.clearInterval(timer.current); };
-  }, []);
+    mic.current ??= openMicSource("/speech/listen/feed", { onError });
+    mic.current.devices().then((d: { id: string; label: string }[]) => { setDevices(d); setDevice(d[0]?.id ?? ""); }, () => setDevices([]));
+    return () => { if (timer.current) window.clearInterval(timer.current); mic.current?.stop(); };
+  }, [onError]);
   const { waiting: fetching, caught } = useAfterDownload(onError);
   const start = async () => {
     try {
-      await listenApi.recordStart(device || undefined, live, lang);
+      // Микрофон открываем до старта записи: первая порция уже ждёт сервер.
+      await mic.current?.start(device || undefined);
+      await listenApi.recordStart(device ? `browser:${device}` : "browser:", live, lang);
       setRecording(true);
       setHeard([]);
       setPartial(null);
       const began = nowMs();
       timer.current = window.setInterval(() => {
         setSeconds(Math.floor((nowMs() - began) / 1000));
-        api.recordLevel().then((l) => setLevel(l.level), () => undefined);
+        setLevel(mic.current?.level() ?? 0);
         polls.current += 1;
         if (live && polls.current % 8 === 0) {
           listenApi.recordLive().then((s) => { setHeard(s.lines); setPartial(s.partial); if (s.error) onError(s.error); }, (e: unknown) => onError(errorText(e)));
         }
       }, 120);
-    } catch (e) { if (!caught(e, () => { void start(); })) onError(errorText(e)); }
+    } catch (e) { mic.current?.stop(); if (!caught(e, () => { void start(); })) onError(errorText(e)); }
   };
   const stop = async () => {
     if (timer.current) window.clearInterval(timer.current);
     timer.current = null;
     setRecording(false);
     setLevel(0);
-    try { const r = await listenApi.recordStop(); onDone(r.pid, r.project); } catch (e) { onError(errorText(e)); }
+    // Порядок важен: серверная запись дописывает принятый звук, и только потом закрываем микрофон.
+    try { const r = await listenApi.recordStop(); mic.current?.stop(); onDone(r.pid, r.project); } catch (e) { mic.current?.stop(); onError(errorText(e)); }
   };
   return (
     <div className="rounded-xl border border-[var(--color-border)] px-4 py-3 space-y-2">
@@ -282,7 +290,7 @@ function MicRecorder({ lang, onDone, onError }: { lang: string; onDone: (pid: st
           className="ml-auto max-w-[55%] bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-md px-2 py-1 text-[12px]">
           {devices === null && <option>…</option>}
           {devices?.length === 0 && <option value="">{t("voices.noDevices")}</option>}
-          {devices?.map((d) => <option key={d} value={d}>{d}</option>)}
+          {devices?.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
         </select>
       </div>
       <div className="flex items-center gap-3">
