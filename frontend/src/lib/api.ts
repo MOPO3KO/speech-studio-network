@@ -426,6 +426,8 @@ export const api = {
   setupOpenModels: () => setupPost<{ path: string }>("/setup/open-models", {}),
   hwSnapshot: () => getPolled<HwSnapshot>("/hw/snapshot"),
   setupBrowse: (id?: string) => setupPost<ImportResult & { picked: boolean }>("/setup/browse", id ? { id } : {}),
+  /** Импорт готовых весов из папки, названной путём: так работает выбор папки в браузере. */
+  setupImport: (path: string, id?: string) => setupPost<ImportResult>("/setup/import", id ? { path, id } : { path }),
   fonts: () => getJson<{ fonts: Record<string, string> }>("/fonts"),
   setOpts: (edit: Partial<ModelStack>) =>
     fetch(`${BASE}/engine/opts`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(edit) }).then(j<{ models: ModelStack }>),

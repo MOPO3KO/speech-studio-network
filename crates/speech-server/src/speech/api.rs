@@ -1410,17 +1410,20 @@ pub async fn export_save_as(State(st): State<AppState>, AxPath((pid, file)): AxP
     }
     let ext = Path::new(&file).extension().and_then(|e| e.to_str()).unwrap_or("").to_string();
     let name = file.clone();
-    let picked = tokio::task::spawn_blocking(move || {
+    let picked = crate::app::desktop::with_dialog_timeout(move || {
         let mut dialog = rfd::FileDialog::new().set_title(t!("export-save-as")).set_file_name(&name);
         if !ext.is_empty() {
             dialog = dialog.add_filter(ext.to_uppercase(), &[ext.as_str()]);
         }
         dialog.save_file()
     })
-    .await
-    .ok()
-    .flatten();
-    let Some(dst) = picked else { return Json(json!({ "path": null })).into_response() };
+    .await;
+    let picked = match picked {
+        Ok(p) => p,
+        Err(e) => return refuse(StatusCode::BAD_REQUEST, "save_failed", e),
+    };
+    // Диалог не нажали: окно висит, ответа не будет — файл забирают скачиванием в браузере.
+    let Some(dst) = picked else { return crate::app::desktop::dialog_unavailable() };
     match std::fs::copy(&src, &dst) {
         Ok(bytes) => Json(json!({ "path": dst.to_string_lossy(), "bytes": bytes })).into_response(),
         Err(e) => refuse(StatusCode::BAD_REQUEST, "save_failed", format!("{} -> {}: {e}", src.display(), dst.display())),
@@ -1442,7 +1445,14 @@ pub async fn exports_to_folder(State(st): State<AppState>, AxPath(pid): AxPath<S
             if crate::app::no_gui() {
                 return crate::app::dialog_unavailable();
             }
-            tokio::task::spawn_blocking(|| rfd::FileDialog::new().set_title(t!("export-pick-folder")).pick_folder()).await.ok().flatten()
+            let picked = crate::app::desktop::with_dialog_timeout(|| {
+                rfd::FileDialog::new().set_title(t!("export-pick-folder")).pick_folder()
+            })
+            .await;
+            match picked {
+                Ok(p) => p,
+                Err(e) => return refuse(StatusCode::BAD_REQUEST, "save_failed", e),
+            }
         }
     };
     let Some(folder) = folder else { return Json(json!({ "folder": null })).into_response() };

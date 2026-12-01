@@ -391,7 +391,8 @@
     "noVram": "No cabe en la memoria de vídeo de esta tarjeta, así que no tiene sentido descargarlo.",
     "noVramShort": "no cabe en VRAM",
     "noVramGroup": "Ninguna variante cabe en la memoria de vídeo de esta tarjeta: ejecuta esta etapa en un servidor o en la nube con el preajuste de arriba.",
-    "cloudHint": "¿Elegiste <b>Nube</b> e introdujiste la clave? Puedes no descargar los modelos locales pesados de abajo: la locución y el reconocimiento irán por OpenRouter."
+    "cloudHint": "¿Elegiste <b>Nube</b> e introdujiste la clave? Puedes no descargar los modelos locales pesados de abajo: la locución y el reconocimiento irán por OpenRouter.",
+    "pickModelsFolder": "Elegir la carpeta con los pesos de modelo ya listos en el servidor"
   },
   "downloads": {
     "errDiskSpace": "No hay suficiente espacio libre en la carpeta de modelos",
@@ -2601,5 +2602,35 @@
     "what_test": "prueba del micrófono",
     "off": "Apagar el micrófono",
     "offHint": "Apagar el micrófono. Solo la persona lo enciende, con un botón del estudio; sin ninguna ventana del estudio abierta se apaga solo."
+  },
+  "fs": {
+    "pickOnServer": "Elegir una carpeta en el servidor",
+    "onServerHint": "Está recorriendo las carpetas del servidor desde su navegador",
+    "up": "Subir",
+    "hidden": "Ocultas",
+    "loading": "cargando…",
+    "recent": "Recientes:",
+    "empty": "Aquí no hay carpetas",
+    "files": "Archivos",
+    "truncated": "Esta carpeta es muy grande: solo se muestra el principio",
+    "newFolder": "Nueva carpeta",
+    "newFolderName": "Nombre de la carpeta",
+    "create": "Crear",
+    "cancel": "Cancelar",
+    "chooseThis": "Elegir esta carpeta",
+    "pickFileOnServer": "Elegir un archivo en el servidor",
+    "cannotRead": "No se puede leer esta carpeta: {{reason}}"
+  },
+  "local": {
+    "pickOnComputer": "Elegir una carpeta en su computadora",
+    "onComputerHint": "Los archivos se leen aquí, en esta computadora: el servidor no los ve",
+    "browserCannot": "Este navegador no puede elegir una carpeta. Use «Elegir archivos»: funciona siempre.",
+    "chooseFolder": "Elegir carpeta",
+    "chooseFiles": "Elegir archivos",
+    "folderChosen": "Carpeta elegida: {{name}} — {{count}} archivos",
+    "noFiles": "Esa carpeta no tiene archivos",
+    "uploading": "Subiendo {{done}} de {{total}}…",
+    "uploadFailed": "No se pudo tomar {{name}}: {{reason}}",
+    "saveToComputer": "Guardar en esta computadora"
   }
 }

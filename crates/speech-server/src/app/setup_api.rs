@@ -113,7 +113,7 @@ pub(super) async fn setup_remove(State(st): State<AppState>, Json(body): Json<Va
 
 /// POST /setup/open-models — открыть папку моделей в проводнике: {path}.
 pub(super) async fn setup_open_models(State(st): State<AppState>) -> Response {
-    let dir = st.repo_root.join("models");
+    let dir = st.models_root.clone();
     if let Err(e) = std::fs::create_dir_all(&dir).and_then(|_| open_folder(&dir)) {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -133,7 +133,7 @@ pub(super) async fn setup_browse(State(st): State<AppState>, Json(body): Json<Va
     }
     let root = st.repo_root.clone();
     let only = body.get("id").and_then(|v| v.as_str()).map(|s| s.to_string());
-    let res = tokio::task::spawn_blocking(move || {
+    let picked = crate::app::desktop::with_dialog_timeout(move || {
         let title = if only.is_some() {
             t!("setup-pick-model-files")
         } else {
@@ -145,14 +145,19 @@ pub(super) async fn setup_browse(State(st): State<AppState>, Json(body): Json<Va
             .map(|d| setup::import_from_dir(&root, &d, only.as_deref(), true, false))
     })
     .await;
-    let report = match res {
+    let report = match picked {
         Ok(r) => r,
-        Err(e) => return join_failure(e),
+        Err(e) => return internal_error(e),
     };
+    // Диалог не нажали за отведённое время: окно висит, ответа не будет — папку выбирают в браузере.
+    let timed_out = report.is_none();
     let status = match full_setup_status(st.repo_root.clone(), &st.downloads).await {
         Ok(v) => v,
         Err(e) => return internal_error(e),
     };
+    if timed_out {
+        return crate::app::desktop::dialog_unavailable();
+    }
     let picked = report.is_some();
     let report = report.unwrap_or_default();
     Json(json!({ "picked": picked, "imported": report.imported, "files": report.files, "errors": report.errors, "status": status }))

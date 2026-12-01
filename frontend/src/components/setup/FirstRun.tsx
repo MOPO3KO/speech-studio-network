@@ -12,6 +12,7 @@ import { setTelemetry } from "../../lib/studioHub";
 import GpuNotice from "../GpuNotice";
 import DownloadProgress from "../DownloadProgress";
 import ModelsFolder from "../ModelsFolder";
+import ServerFolderPicker from "../ServerFolderPicker";
 import OpenRouterKey from "../OpenRouterKey";
 import HubTelemetryPreview from "../HubTelemetryPreview";
 import PresetsSection from "./PresetsSection";
@@ -88,6 +89,8 @@ export default function FirstRun() {
   // Выбор пользователя; null — ещё не трогал, берём преселект из текущего статуса (опрос его не сбрасывает).
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  /** Открыт выбор папки с весами на сервере: системного диалога у сервера без экрана нет. */
+  const [pickServer, setPickServer] = useState(false);
   // Закачка идёт фоном на сервере: прогресс — опросом статуса, переживает перезагрузку окна и приложения.
   const onSettled = (job: DownloadJob, s: SetupStatus) => {
     if (job.status === "completed") useStore.getState().pushActivity(s.ready ? t("setup.ready") : t("setup.owed", { list: owedNames(s) }), "done");
@@ -321,11 +324,36 @@ export default function FirstRun() {
                   const r = await api.setupBrowse();
                   if (r.picked) { adopt(r.status); setPicked(null); }
                   if (r.errors.length > 0) setErr(`${t("downloads.importErrors")} · ${r.errors.join("; ")}`);
-                } catch (e) { setErr(e instanceof SetupError ? `${errText(e.code)} · ${e.detail}` : String(e)); }
+                } catch (e) {
+                  // У сервера без экрана системного диалога нет: папку с весами выбираем в браузере.
+                  if (e instanceof SetupError && e.code === "no_gui") setPickServer(true);
+                  else setErr(e instanceof SetupError ? `${errText(e.code)} · ${e.detail}` : String(e));
+                }
               }}
               className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg border border-dashed border-[var(--color-border)] text-sm text-[var(--color-muted)] hover:border-[var(--color-accent)] hover:text-[var(--color-text)] transition-colors">
               <FolderDown size={14} />{t("settings.browseFolder")}</button>
           )}
+          {/*
+            Папка с весами — папка сервера. Без экрана там нет системного диалога, поэтому список
+            папок сервера открывается прямо в браузере и веса берутся из выбранной папки.
+          */}
+          <ServerFolderPicker
+            open={pickServer}
+            title={t("setup.pickModelsFolder")}
+            start={status?.modelsDir}
+            onPick={(path) => {
+              setPickServer(false);
+              void (async () => {
+                try {
+                  const r = await api.setupImport(path);
+                  adopt(r.status);
+                  setPicked(null);
+                  if (r.errors.length > 0) setErr(`${t("downloads.importErrors")} · ${r.errors.join("; ")}`);
+                } catch (e) { setErr(e instanceof SetupError ? `${errText(e.code)} · ${e.detail}` : String(e)); }
+              })();
+            }}
+            onClose={() => setPickServer(false)}
+          />
           {status?.ready && !busy && (
             <button onClick={() => { sendTelemetryChoice(); setStage("ready"); }}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--color-accent)] text-[var(--color-on-accent)] text-sm font-semibold hover:brightness-105">

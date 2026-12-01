@@ -391,7 +391,8 @@
     "noVram": "Ne tiendra pas dans la mémoire vidéo de cette carte : inutile de le télécharger.",
     "noVramShort": "ne tient pas en VRAM",
     "noVramGroup": "Aucune variante ne tient dans la mémoire vidéo de cette carte : faites tourner cette étape sur un serveur ou dans le cloud, avec le préréglage ci-dessus.",
-    "cloudHint": "Vous avez choisi <b>Cloud</b> et saisi la clé ? Inutile de télécharger les gros modèles locaux ci-dessous : la voix et la reconnaissance passeront par OpenRouter."
+    "cloudHint": "Vous avez choisi <b>Cloud</b> et saisi la clé ? Inutile de télécharger les gros modèles locaux ci-dessous : la voix et la reconnaissance passeront par OpenRouter.",
+    "pickModelsFolder": "Choisir le dossier des poids de modèles déjà prêts sur le serveur"
   },
   "downloads": {
     "errDiskSpace": "Espace libre insuffisant dans le dossier des modèles",
@@ -2601,5 +2602,35 @@
     "what_test": "test du micro",
     "off": "Couper le micro",
     "offHint": "Couper le micro. Seule la personne l’allume, avec un bouton du studio ; sans fenêtre du studio ouverte, il se coupe tout seul."
+  },
+  "fs": {
+    "pickOnServer": "Choisir un dossier sur le serveur",
+    "onServerHint": "Vous parcourez les dossiers du serveur depuis votre navigateur",
+    "up": "Monter",
+    "hidden": "Cachés",
+    "loading": "chargement…",
+    "recent": "Récents :",
+    "empty": "Aucun dossier ici",
+    "files": "Fichiers",
+    "truncated": "Ce dossier est très volumineux : seul le début est affiché",
+    "newFolder": "Nouveau dossier",
+    "newFolderName": "Nom du dossier",
+    "create": "Créer",
+    "cancel": "Annuler",
+    "chooseThis": "Choisir ce dossier",
+    "pickFileOnServer": "Choisir un fichier sur le serveur",
+    "cannotRead": "Ce dossier ne peut pas être lu : {{reason}}"
+  },
+  "local": {
+    "pickOnComputer": "Choisir un dossier sur votre ordinateur",
+    "onComputerHint": "Les fichiers sont lus ici, sur cet ordinateur — le serveur ne les voit pas",
+    "browserCannot": "Ce navigateur ne sait pas choisir un dossier. Utilisez « Choisir des fichiers » — cela marche partout.",
+    "chooseFolder": "Choisir le dossier",
+    "chooseFiles": "Choisir des fichiers",
+    "folderChosen": "Dossier choisi : {{name}} — {{count}} fichiers",
+    "noFiles": "Ce dossier ne contient aucun fichier",
+    "uploading": "Envoi de {{done}} sur {{total}}…",
+    "uploadFailed": "Impossible de prendre {{name}} : {{reason}}",
+    "saveToComputer": "Enregistrer sur cet ordinateur"
   }
 }

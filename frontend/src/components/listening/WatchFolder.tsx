@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FolderOpen, FolderSearch, Loader2, Play, Square } from "lucide-react";
+import { FolderSearch, HardDrive, Loader2, Play, Square } from "lucide-react";
 import { api } from "../../lib/api";
 import { listenApi, TRANSCRIPT_FORMATS, type Start, type SubtitleRules, type TranscriptFormat, type WatchStatus } from "../../lib/listen";
 import { errorText } from "../../lib/voices";
 import Hint from "../Hint";
+import ServerFolderPicker from "../ServerFolderPicker";
+import { appPaths } from "../../lib/fsPicker";
 
 /** A folder of recordings recognised in the background into subtitle or text files next to them, once or watching it
  * for new files; the studio goes on with it after a restart. */
@@ -20,6 +22,10 @@ export default function WatchFolder({ start, onOpen }: { start: Start; onOpen: (
   const [profiles, setProfiles] = useState<SubtitleRules[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Какое поле выбираем сейчас в списке папок сервера: входная папка или папка готовых файлов. */
+  const [picking, setPicking] = useState<"folder" | "out" | null>(null);
+  /** Есть ли у сервера экран для системного диалога: в сетевом режиме окно никто не увидит. */
+  const [hasScreen, setHasScreen] = useState(false);
   const on = !!status?.on;
   const show = (s: WatchStatus) => {
     setStatus(s);
@@ -35,14 +41,34 @@ export default function WatchFolder({ start, onOpen }: { start: Start; onOpen: (
   useEffect(() => {
     listenApi.watchStatus().then(show, (e: unknown) => setError(errorText(e)));
     listenApi.subtitleRules().then((r) => setProfiles(r.rules), (e: unknown) => setError(errorText(e)));
+    // Есть ли у сервера экран: если нет, папку выбираем списком в браузере, не дожидаясь отказа диалога.
+    appPaths().then((p) => setHasScreen(p.has_screen === true), () => setHasScreen(false));
   }, []);
   useEffect(() => {
     if (!on) return;
     const id = window.setInterval(() => { listenApi.watchStatus().then(setStatus, (e: unknown) => setError(errorText(e))); }, 2000);
     return () => window.clearInterval(id);
   }, [on]);
-  const pick = async (set: (dir: string) => void) => {
-    try { const r = await api.pickFolder(); if (r.dir) set(r.dir); } catch (e) { setError(errorText(e)); }
+  /**
+   * Выбор папки: это папка **сервера** — записи читает сервер, субтитры он кладёт рядом с ними.
+   * Если у сервера есть экран, его диалог подходит; если сервер без экрана (или это сетевой режим),
+   * окно на сервере никто не увидит — сразу открываем список папок сервера в браузере.
+   *
+   * `which` говорит, какое поле заполняем: входную папку или папку готовых файлов. Сравнивать
+   * функции-сеттеры между собой нельзя — они разные при каждом рендере, и выбор терялся бы.
+   */
+  const pick = async (which: "folder" | "out") => {
+    if (!hasScreen) {
+      setPicking(which);
+      return;
+    }
+    try {
+      const r = await api.pickFolder();
+      if (r.dir) (which === "folder" ? setFolder : setOut)(r.dir);
+    } catch {
+      // Отказ 501 — у сервера нет экрана: тогда выбираем папку списком в браузере.
+      setPicking(which);
+    }
   };
   const act = async (f: () => Promise<WatchStatus>) => {
     setBusy(true);
@@ -63,12 +89,12 @@ export default function WatchFolder({ start, onOpen }: { start: Start; onOpen: (
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 text-[12px]">
         <span className="text-[var(--color-muted)]">{t("listen.watchFolder")}</span>
         <span className={`truncate ${folder ? "mono text-[11px]" : "text-[var(--color-muted)]"}`} title={folder}>{folder || t("listen.watchNoFolder")}</span>
-        <button onClick={() => void pick(setFolder)} disabled={on} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--color-border)] hover:border-[var(--color-accent)] disabled:opacity-40"><FolderOpen size={12} />{t("listen.watchPick")}</button>
+        <button onClick={() => void pick("folder")} disabled={on} title={t("fs.pickOnServer")} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--color-border)] hover:border-[var(--color-accent)] disabled:opacity-40"><HardDrive size={12} />{t("listen.watchPick")}</button>
         <span className="text-[var(--color-muted)]">{t("listen.watchOut")}</span>
         <span className={`truncate ${out ? "mono text-[11px]" : ""}`} title={out}>{out || t("listen.watchOutSame")}</span>
         <span className="flex gap-1">
           {out && <button onClick={() => setOut("")} disabled={on} className="px-2 py-1 rounded-md text-[var(--color-muted)] hover:text-[var(--color-text)] disabled:opacity-40">{t("listen.watchOutReset")}</button>}
-          <button onClick={() => void pick(setOut)} disabled={on} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--color-border)] hover:border-[var(--color-accent)] disabled:opacity-40"><FolderOpen size={12} />{t("listen.watchOutPick")}</button>
+          <button onClick={() => void pick("out")} disabled={on} title={t("fs.pickOnServer")} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--color-border)] hover:border-[var(--color-accent)] disabled:opacity-40"><HardDrive size={12} />{t("listen.watchOutPick")}</button>
         </span>
       </div>
       <fieldset disabled={on} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] disabled:opacity-60">
@@ -126,6 +152,13 @@ export default function WatchFolder({ start, onOpen }: { start: Start; onOpen: (
           ))}
         </ul>
       )}
+      {/* Выбор папки сервера: список каталогов приходит с сервера, человек ходит по нему в браузере. */}
+      <ServerFolderPicker
+        open={picking !== null}
+        start={picking === "out" ? out : folder}
+        onPick={(path) => { if (picking === "out") setOut(path); else setFolder(path); setPicking(null); }}
+        onClose={() => setPicking(null)}
+      />
     </div>
   );
 }

@@ -391,7 +391,8 @@
     "noVram": "此显卡的显存放不下它，无需下载。",
     "noVramShort": "显存放不下",
     "noVramGroup": "没有任何变体能放进此显卡的显存：请用上方预设在服务器或云端运行此阶段。",
-    "cloudHint": "选择了<b>云端</b>并填写了密钥？下方的大型本地模型可以不下载：配音和识别将通过 OpenRouter 进行。"
+    "cloudHint": "选择了<b>云端</b>并填写了密钥？下方的大型本地模型可以不下载：配音和识别将通过 OpenRouter 进行。",
+    "pickModelsFolder": "选择服务器上包含已就绪模型权重的文件夹"
   },
   "downloads": {
     "errDiskSpace": "模型文件夹所在磁盘空间不足",
@@ -2601,5 +2602,35 @@
     "what_test": "麦克风测试",
     "off": "关闭麦克风",
     "offHint": "关闭麦克风。只有用户本人能用程序中的按钮打开它；没有打开的工作室窗口时，它会自动关闭。"
+  },
+  "fs": {
+    "pickOnServer": "选择服务器上的文件夹",
+    "onServerHint": "您正在用浏览器浏览服务器自己的文件夹",
+    "up": "上一层",
+    "hidden": "隐藏",
+    "loading": "加载中…",
+    "recent": "最近：",
+    "empty": "这里没有文件夹",
+    "files": "文件",
+    "truncated": "文件夹太大，只显示开头部分",
+    "newFolder": "新建文件夹",
+    "newFolderName": "文件夹名称",
+    "create": "创建",
+    "cancel": "取消",
+    "chooseThis": "选择此文件夹",
+    "pickFileOnServer": "选择服务器上的文件",
+    "cannotRead": "无法读取此文件夹：{{reason}}"
+  },
+  "local": {
+    "pickOnComputer": "选择您电脑上的文件夹",
+    "onComputerHint": "文件在这台电脑上读取——服务器看不到它们",
+    "browserCannot": "此浏览器无法选择文件夹。请使用“选择文件”——它在任何浏览器中都可用。",
+    "chooseFolder": "选择文件夹",
+    "chooseFiles": "选择文件",
+    "folderChosen": "已选择文件夹：{{name}}——{{count}} 个文件",
+    "noFiles": "该文件夹中没有文件",
+    "uploading": "已上传 {{done}}/{{total}}…",
+    "uploadFailed": "无法读取 {{name}}：{{reason}}",
+    "saveToComputer": "保存到这台电脑"
   }
 }

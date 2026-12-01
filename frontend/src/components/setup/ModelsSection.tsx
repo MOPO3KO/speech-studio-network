@@ -14,6 +14,7 @@ import OpenRouterModelSelect, { OpenRouterCatalogRow } from "../OpenRouterModelS
 import LlmProviders from "../LlmProviders";
 import YtDlpTool from "../YtDlpTool";
 import ModelsFolder from "../ModelsFolder";
+import ServerFolderPicker from "../ServerFolderPicker";
 import GpuNotice from "../GpuNotice";
 import DownloadProgress from "../DownloadProgress";
 import RemoveComponent from "../RemoveComponent";
@@ -38,6 +39,8 @@ export default function ModelsSection({ part = "models" }: { part?: "models" | "
   // секции ремаунтил пикер и сбрасывал выбор на дефолт. Ключ = ids[0] группы.
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [err, setErr] = useState<string | null>(null);            // ошибки скачки/импорта — показываем, не глотаем
+  /** Открыт выбор папки моделей на сервере: нужен, когда у сервера нет экрана для системного диалога. */
+  const [pickServer, setPickServer] = useState(false);
   // Облачные движки OpenRouter — НЕ отдельный блок, а альтернатива локальному движку ВНУТРИ каждой группы
   // (перевод: Gemma|свой сервер|OpenRouter, TTS: Higgs|OpenRouter), как Parakeet|Whisper в ASR. Ключ общий на все стадии.
   const [orVoices, setOrVoices] = useState<{ name: string; gender: string; age: string; ru: boolean }[]>([]);
@@ -264,7 +267,11 @@ export default function ModelsSection({ part = "models" }: { part?: "models" | "
       const r = await api.setupBrowse();
       if (r.picked) adopt(r.status);
       if (r.errors.length > 0) setErr(`${t("downloads.importErrors")} · ${r.errors.join("; ")}`);
-    } catch (e) { setupErr(e); }
+    } catch (e) {
+      // У сервера без экрана системного диалога нет: тогда папку моделей выбираем списком в браузере.
+      setPickServer(true);
+      if (!(e instanceof SetupError) || e.code !== "no_gui") setupErr(e);
+    }
   };
   const driverUrl = get("nvidia-driver")?.externalUrl;
 
@@ -293,6 +300,26 @@ export default function ModelsSection({ part = "models" }: { part?: "models" | "
         className="mb-3 w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-dashed border-[var(--color-border)] text-[12px] text-[var(--color-muted)] hover:border-[var(--color-accent)] hover:text-[var(--color-text)] transition-colors disabled:opacity-40">
         <FolderDown size={14} />{t("settings.browseFolder")}
       </button>
+      {/*
+        Папка моделей — папка сервера. Если у сервера нет экрана, системного диалога нет: показываем
+        список папок сервера прямо здесь, в браузере, и берём веса из выбранной папки.
+      */}
+      <ServerFolderPicker
+        open={pickServer}
+        title={t("setup.pickModelsFolder")}
+        start={status.modelsDir}
+        onPick={(path) => {
+          setPickServer(false);
+          void (async () => {
+            try {
+              const r = await api.setupImport(path);
+              adopt(r.status);
+              if (r.errors.length > 0) setErr(`${t("downloads.importErrors")} · ${r.errors.join("; ")}`);
+            } catch (e) { setupErr(e); }
+          })();
+        }}
+        onClose={() => setPickServer(false)}
+      />
       {err && (
         <div className="mb-3 flex items-start gap-2 px-2.5 py-2 rounded-lg border border-[var(--color-danger,#ef4444)]/40 bg-[color-mix(in_oklab,#ef4444_10%,transparent)] text-[11px]">
           <span className="mono text-[var(--color-danger,#ef4444)] break-words flex-1">{err}</span>

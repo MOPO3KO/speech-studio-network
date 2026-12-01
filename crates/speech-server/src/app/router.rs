@@ -4,6 +4,7 @@ use crate::app::{
     cloud_api,
     diagnostics,
     endpoints,
+    fs_api,
     guard,
     hub,
     journal,
@@ -76,6 +77,9 @@ pub fn build_router(state: AppState) -> Router {
         .route("/setup/open-models", post(setup_open_models))
         .route("/setup/browse", post(setup_browse))
         .route("/pick-folder", post(pick_folder))
+        .route("/fs/list", get(fs_api::fs_list))
+        .route("/fs/mkdir", post(fs_api::fs_mkdir))
+        .route("/fs/forget", post(fs_api::fs_forget))
         .route("/setup/import", post(setup_import))
         .route("/hw/snapshot", get(hw_snapshot))
         .route("/record/devices", get(record_devices))

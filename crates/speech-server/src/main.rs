@@ -62,9 +62,10 @@ async fn main() -> anyhow::Result<()> {
     );
     if access.network() {
         tracing::info!("network mode: token required, CORS origins: {:?}", access.origins());
-        if speech_server::no_gui() {
-            tracing::info!("no graphical session: system dialogs answer 501 instead of opening a window");
-        }
+        // Сетевой режим: окно на сервере никто не увидит и не нажмёт, а вызов диалога при живом X-сервере
+        // висит без ответа. Поэтому диалоги сразу отвечают 501, а выбор папок идёт в браузере человека.
+        speech_server::mark_network_mode(true);
+        tracing::info!("network mode: system dialogs answer 501; folders are picked in the browser");
     }
 
     tracing::info!("listening on http://{}/", listener.local_addr()?);

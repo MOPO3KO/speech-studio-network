@@ -1,6 +1,7 @@
 mod chat;
 mod chat_api;
 pub mod browser_mic;
+mod fs_api;
 mod mic_feed;
 mod cloud;
 mod cloud_api;

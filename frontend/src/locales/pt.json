@@ -391,7 +391,8 @@
     "noVram": "Não cabe na memória de vídeo desta placa, então não vale a pena baixá-lo.",
     "noVramShort": "não cabe na VRAM",
     "noVramGroup": "Nenhuma variante cabe na memória de vídeo desta placa: rode esta etapa em um servidor ou na nuvem, com a predefinição acima.",
-    "cloudHint": "Escolheu <b>Nuvem</b> e informou a chave? Pode pular os modelos locais pesados abaixo: a locução e o reconhecimento passarão pelo OpenRouter."
+    "cloudHint": "Escolheu <b>Nuvem</b> e informou a chave? Pode pular os modelos locais pesados abaixo: a locução e o reconhecimento passarão pelo OpenRouter.",
+    "pickModelsFolder": "Escolher a pasta com os pesos de modelo prontos no servidor"
   },
   "downloads": {
     "errDiskSpace": "Não há espaço livre suficiente na pasta de modelos",
@@ -2601,5 +2602,35 @@
     "what_test": "teste do microfone",
     "off": "Desligar o microfone",
     "offHint": "Desligar o microfone. Só a pessoa o liga, com um botão do estúdio; sem nenhuma janela do estúdio aberta ele desliga sozinho."
+  },
+  "fs": {
+    "pickOnServer": "Escolher uma pasta no servidor",
+    "onServerHint": "Você está navegando pelas pastas do servidor pelo seu navegador",
+    "up": "Subir",
+    "hidden": "Ocultas",
+    "loading": "carregando…",
+    "recent": "Recentes:",
+    "empty": "Não há pastas aqui",
+    "files": "Arquivos",
+    "truncated": "Esta pasta é muito grande: só o começo é mostrado",
+    "newFolder": "Nova pasta",
+    "newFolderName": "Nome da pasta",
+    "create": "Criar",
+    "cancel": "Cancelar",
+    "chooseThis": "Escolher esta pasta",
+    "pickFileOnServer": "Escolher um arquivo no servidor",
+    "cannotRead": "Não é possível ler esta pasta: {{reason}}"
+  },
+  "local": {
+    "pickOnComputer": "Escolher uma pasta no seu computador",
+    "onComputerHint": "Os arquivos são lidos aqui, neste computador — o servidor não os vê",
+    "browserCannot": "Este navegador não consegue escolher uma pasta. Use «Escolher arquivos» — funciona sempre.",
+    "chooseFolder": "Escolher pasta",
+    "chooseFiles": "Escolher arquivos",
+    "folderChosen": "Pasta escolhida: {{name}} — {{count}} arquivos",
+    "noFiles": "Essa pasta não tem arquivos",
+    "uploading": "Enviando {{done}} de {{total}}…",
+    "uploadFailed": "Não foi possível pegar {{name}}: {{reason}}",
+    "saveToComputer": "Salvar neste computador"
   }
 }

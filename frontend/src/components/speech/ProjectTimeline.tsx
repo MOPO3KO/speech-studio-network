@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { FileAudio, FolderOpen, Minus, Music, Play, Plus, SlidersHorizontal, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { FLAT_MIX, MIX_GAIN_DB, speechApi, type Mix, type TimelineBlock, type Track } from "../../lib/speech";
 import { errorText } from "../../lib/voices";
+import { browserDirSupported, pickBrowserDir } from "../../lib/fsPicker";
 import { named } from "../../lib/a11y";
 import { Tip } from "../Hint";
 
@@ -90,6 +91,26 @@ export default function ProjectTimeline({ pid, speakers, tintOf, textOf, refresh
   const picked = (list: FileList | null) => {
     const files = [...(list ?? [])].filter((f) => f.type.startsWith("audio/") || /\.(wav|mp3|flac|ogg|opus|m4a|aac|wma|aiff?)$/i.test(f.name));
     if (files.length) onAddFiles(files, target);
+  };
+  /**
+   * Папка на компьютере человека: браузер сам показывает окно выбора и читает звуковые файлы.
+   * Если браузер такого не умеет — работает обычный выбор папки окном браузера, а сервер вообще
+   * не участвует: файлы приходят на него уже как загруженные.
+   */
+  const folderFromComputer = async () => {
+    if (!browserDirSupported()) {
+      folderInput.current?.click();
+      return;
+    }
+    try {
+      const got = await pickBrowserDir();
+      if (!got) return;
+      const audio = got.files.filter((f) => f.type.startsWith("audio/") || /\.(wav|mp3|flac|ogg|opus|m4a|aac|wma|aiff?)$/i.test(f.name));
+      if (audio.length) onAddFiles(audio, target);
+      else setError(t("local.noFiles"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
   };
   useEffect(() => {
     if (refresh === undefined) return;
@@ -254,6 +275,8 @@ export default function ProjectTimeline({ pid, speakers, tintOf, textOf, refresh
             <>
               <Tip text={t("tracks.addFilesHint")}><button onClick={() => pick(false, null)} className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--color-border)] text-[11px] text-[var(--color-muted)] hover:text-[var(--color-text)]"><FileAudio size={12} />{t("tracks.addFiles")}</button></Tip>
               <Tip text={t("tracks.addFolderHint")}><button onClick={() => pick(true, null)} className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--color-border)] text-[11px] text-[var(--color-muted)] hover:text-[var(--color-text)]"><FolderOpen size={12} />{t("tracks.addFolder")}</button></Tip>
+              {/* Папка на компьютере человека: браузер читает её сам, сервер этих файлов не видит. */}
+              <Tip text={t("local.onComputerHint")}><button onClick={() => void folderFromComputer()} className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--color-border)] text-[11px] text-[var(--color-muted)] hover:text-[var(--color-text)]"><FolderOpen size={12} />{t("local.chooseFolder")}</button></Tip>
               <Tip text={t("tracks.musicHint")}><button onClick={onMusic} className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--color-border)] text-[11px] text-[var(--color-muted)] hover:text-[var(--color-text)]"><Music size={12} />{t("tracks.music")}</button></Tip>
               <input ref={filesInput} type="file" multiple accept="audio/*" hidden onChange={(e) => { picked(e.target.files); e.target.value = ""; }} />
               <input ref={folderInput} type="file" multiple hidden {...{ webkitdirectory: "" }} onChange={(e) => { picked(e.target.files); e.target.value = ""; }} />

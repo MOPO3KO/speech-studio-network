@@ -391,7 +391,8 @@
     "done": "Done",
     "owed": "To start, these are still needed: {{list}}.",
     "error": "Error",
-    "cloudHint": "Picked <b>Cloud</b> and entered the key? You can skip the heavy local models below: voicing and recognition will go through OpenRouter."
+    "cloudHint": "Picked <b>Cloud</b> and entered the key? You can skip the heavy local models below: voicing and recognition will go through OpenRouter.",
+    "pickModelsFolder": "Pick the folder with ready model weights on the server"
   },
   "downloads": {
     "errDiskSpace": "Not enough free space in the models folder",
@@ -2601,5 +2602,35 @@
     "what_test": "microphone test",
     "off": "Turn the microphone off",
     "offHint": "Turn the microphone off. Only the person turns it on, with a button in the studio; with no studio window open it turns off by itself."
+  },
+  "fs": {
+    "pickOnServer": "Pick a folder on the server",
+    "onServerHint": "You are browsing the server's own folders from your browser",
+    "up": "Up",
+    "hidden": "Hidden",
+    "loading": "loading…",
+    "recent": "Recent:",
+    "empty": "No folders here",
+    "files": "Files",
+    "truncated": "This folder is very large, only the beginning is shown",
+    "newFolder": "New folder",
+    "newFolderName": "Folder name",
+    "create": "Create",
+    "cancel": "Cancel",
+    "chooseThis": "Choose this folder",
+    "pickFileOnServer": "Pick a file on the server",
+    "cannotRead": "This folder cannot be read: {{reason}}"
+  },
+  "local": {
+    "pickOnComputer": "Pick a folder on your computer",
+    "onComputerHint": "Files are read here, on this computer — the server never sees them",
+    "browserCannot": "This browser cannot pick a folder. Use “Choose files” instead — it works everywhere.",
+    "chooseFolder": "Choose folder",
+    "chooseFiles": "Choose files",
+    "folderChosen": "Folder chosen: {{name}} — {{count}} files",
+    "noFiles": "That folder has no files",
+    "uploading": "Uploading {{done}} of {{total}}…",
+    "uploadFailed": "Could not take {{name}}: {{reason}}",
+    "saveToComputer": "Save to this computer"
   }
 }

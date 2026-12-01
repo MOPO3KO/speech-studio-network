@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Ear, FileAudio, FolderOpen, Link2, Loader2, Mic, Sparkles, Square, Trash2 } from "lucide-react";
 import { PERSON_ONLY, byPerson } from "../../lib/person";
 import { api } from "../../lib/api";
+import { browserDirSupported, pickBrowserDir } from "../../lib/fsPicker";
 import { listenApi, clock, MEDIA, prepare, TRANSCRIPT_FORMATS, type ListenCard, type ListenEngine, type ListenProject, type Start, type TranscriptFormat } from "../../lib/listen";
 import QuickListen from "./QuickListen";
 import WatchFolder from "./WatchFolder";
@@ -65,6 +66,8 @@ export default function ListeningHome({ onOpen }: { onOpen: (pid: string) => voi
   const [batchRunning, setBatchRunning] = useState(false);
   const [formats, setFormats] = useState<TranscriptFormat[]>(["srt", "txt"]);
   const file = useRef<HTMLInputElement>(null);
+  /** Запасной выбор папки обычным окном: работает в любом браузере, когда выбора папки нет. */
+  const dirFiles = useRef<HTMLInputElement>(null);
   const [start, setStart] = useState<Start>(savedStart);
   const [source, setSource] = useState<Source>(savedSource);
   const pickSource = (next: Source) => {
@@ -80,6 +83,47 @@ export default function ListeningHome({ onOpen }: { onOpen: (pid: string) => voi
   };
   useEffect(load, []);
   useChanged(PROJECTS_CHANGED, load);
+
+  /**
+   * Взять записи из папки на компьютере человека.
+   *
+   * Где это нужно: звук и видео лежат у него, а не на сервере. Браузер умеет показать окно выбора
+   * папки (`showDirectoryPicker`) и сам прочитать файлы — сервер о папке ничего не узнаёт и не
+   * должен: у него нет доступа к диску этого компьютера. Если браузер такого не умеет — работает
+   * обычный выбор файлов из папки, и об этом сказано в подсказке у кнопки.
+   */
+  const fromComputerDir = async () => {
+    if (!browserDirSupported()) {
+      dirFiles.current?.click();
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const picked = await pickBrowserDir();
+      if (!picked) return;
+      const media = picked.files.filter((f) => f.type.startsWith("audio/") || f.type.startsWith("video/") || /\.(wav|mp3|flac|ogg|opus|m4a|aac|wma|aiff?|mp4|mkv|mov|avi|webm|m4v)$/i.test(f.name));
+      if (!media.length) {
+        setError(t("local.noFiles"));
+        return;
+      }
+      await uploadMedia(media);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Отправить на сервер только записи: папка может содержать и текст, и картинки. */
+  const uploadMedia = async (files: File[]) => {
+    const media = files.filter((f) => f.type.startsWith("audio/") || f.type.startsWith("video/") || /\.(wav|mp3|flac|ogg|opus|m4a|aac|wma|aiff?|mp4|mkv|mov|avi|webm|m4v)$/i.test(f.name));
+    if (!media.length) {
+      setError(t("local.noFiles"));
+      return;
+    }
+    await upload(media);
+  };
 
   const upload = async (files: File[]) => {
     if (!files.length) return;
@@ -170,8 +214,21 @@ export default function ListeningHome({ onOpen }: { onOpen: (pid: string) => voi
             >
               {busy ? <Loader2 size={22} className="animate-spin text-[var(--color-accent)]" /> : <FileAudio size={22} className="text-[var(--color-accent)]" />}
               <p className="text-[13px]">{busy ? t("listen.uploading") : t("listen.drop")}</p>
-              <button onClick={() => file.current?.click()} disabled={busy} className="px-3 py-1.5 rounded-lg bg-[var(--color-accent)] text-[var(--color-on-accent)] text-[13px] font-semibold disabled:opacity-40">{t("listen.pickFile")}</button>
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <button onClick={() => file.current?.click()} disabled={busy} className="px-3 py-1.5 rounded-lg bg-[var(--color-accent)] text-[var(--color-on-accent)] text-[13px] font-semibold disabled:opacity-40">{t("listen.pickFile")}</button>
+                {/* Папка на компьютере человека: браузер сам читает файлы из неё, сервер их не видит. */}
+                <button onClick={() => void fromComputerDir()} disabled={busy} title={t("local.onComputerHint")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--color-border)] text-[13px] hover:border-[var(--color-accent)] disabled:opacity-40">
+                  <FolderOpen size={14} />{t("local.chooseFolder")}
+                </button>
+                <button onClick={() => dirFiles.current?.click()} disabled={busy} title={t("local.browserCannot")}
+                  className="px-3 py-1.5 rounded-lg text-[12px] text-[var(--color-muted)] underline hover:text-[var(--color-text)] disabled:opacity-40">
+                  {t("local.chooseFiles")}
+                </button>
+              </div>
               <input ref={file} type="file" accept={MEDIA} multiple hidden onChange={(e) => { const all = [...(e.target.files ?? [])]; e.target.value = ""; void upload(all); }} />
+              {/* Запасной путь везде: обычный выбор файлов из папки — он работает в любом браузере. */}
+              <input ref={dirFiles} type="file" accept={MEDIA} multiple hidden {...{ webkitdirectory: "" }} onChange={(e) => { const all = [...(e.target.files ?? [])]; e.target.value = ""; void uploadMedia(all); }} />
               <p className="text-[11px] text-[var(--color-muted)]">{t("listen.formats")}</p>
             </div>
             )}

@@ -28,11 +28,13 @@ pub(super) async fn pick_folder() -> Response {
     if super::no_gui() {
         return super::dialog_unavailable();
     }
-    let dir = tokio::task::spawn_blocking(|| rfd::FileDialog::new().set_title(t!("export-pick-folder")).pick_folder())
-        .await
-        .ok()
-        .flatten();
-    Json(json!({ "dir": dir.map(|d| d.to_string_lossy().into_owned()) })).into_response()
+    let picked = super::desktop::with_dialog_timeout(|| rfd::FileDialog::new().set_title(t!("export-pick-folder")).pick_folder()).await;
+    match picked {
+        Ok(Some(dir)) => Json(json!({ "dir": dir.to_string_lossy().into_owned() })).into_response(),
+        // Диалог не нажали: окно висит, ответа не будет. Это ответ «папку надо выбрать в браузере».
+        Ok(None) => super::dialog_unavailable(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": e }))).into_response(),
+    }
 }
 
 /// Открыть проводник/файловый менеджер с ВЫДЕЛЕННЫМ файлом (не плеер). Windows: explorer /select.
