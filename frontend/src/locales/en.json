@@ -1208,7 +1208,7 @@
     "fromFilesHint": "A batch from text files: each file becomes a block named after it",
     "perBlock": "Each block as a separate file (a batch)",
     "clipsDone": "Files made: {{n}}",
-    "clipsToFolder": "Save all to a folder…",
+    "clipsToFolder": "Download clips",
     "splitMode": "How to cut the text",
     "continuation": "Continuous intonation",
     "continuationHint": "Each block is voiced following the one before, so tone and pace carry on as in live speech. A new take revoices the blocks after it.",
@@ -1383,7 +1383,8 @@
     "way_book": "Book",
     "way_subs": "Subtitles",
     "way_podcast": "Podcast",
-    "way_more": "More"
+    "way_more": "More",
+    "clipsDownloaded": "Downloaded {{n}} clip files"
   },
   "tags": {
     "emotion": "Emotion",
@@ -1590,7 +1591,11 @@
     "reveal": "Show in folder",
     "savedTo": "Saved: {{path}}",
     "title": "Project files",
-    "none": "Nothing exported yet"
+    "none": "Nothing exported yet",
+    "download": "Download {{file}}",
+    "downloadHint": "Save {{file}} to this computer's downloads — no server dialog needed",
+    "downloaded": "Downloaded: {{file}}",
+    "saveOnServer": "Save on the server (needs a screen there)"
   },
   "history": {
     "open": "History",
@@ -2199,7 +2204,7 @@
     "error": "error",
     "open": "Open",
     "saveAll": "Save all to a folder",
-    "saved": "Files saved: {{n}} — {{folder}}",
+    "saved": "Downloaded files: {{n}} — they are in your browser's downloads",
     "blocksFailed": "blocks not voiced: {{n}} — {{error}}",
     "exporting": "exporting…",
     "speechOpen": "Batch of files",

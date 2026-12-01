@@ -1208,7 +1208,7 @@
     "fromFilesHint": "Un lot de fichiers texte : chaque fichier devient un bloc à son nom",
     "perBlock": "Chaque bloc dans un fichier à part (lot)",
     "clipsDone": "Fichiers prêts : {{n}}",
-    "clipsToFolder": "Tout enregistrer dans un dossier…",
+    "clipsToFolder": "Télécharger les extraits",
     "splitMode": "Comment découper le texte",
     "continuation": "Intonation continue",
     "continuationHint": "Chaque bloc est doublé dans la continuité du précédent : ton et rythme se prolongent comme dans la parole réelle. Une nouvelle prise redouble les blocs suivants.",
@@ -1383,7 +1383,8 @@
     "way_book": "Livre",
     "way_subs": "Sous-titres",
     "way_podcast": "Podcast",
-    "way_more": "Plus"
+    "way_more": "Plus",
+    "clipsDownloaded": "{{n}} fichiers d’extraits téléchargés"
   },
   "tags": {
     "emotion": "Émotion",
@@ -1590,7 +1591,11 @@
     "reveal": "Afficher dans le dossier",
     "savedTo": "Enregistré : {{path}}",
     "title": "Fichiers du projet",
-    "none": "Rien n’a encore été exporté"
+    "none": "Rien n’a encore été exporté",
+    "download": "Télécharger {{file}}",
+    "downloadHint": "Enregistrer {{file}} dans les téléchargements de cet ordinateur — aucun dialogue sur le serveur",
+    "downloaded": "Téléchargé : {{file}}",
+    "saveOnServer": "Enregistrer sur le serveur (nécessite un écran là-bas)"
   },
   "history": {
     "open": "Historique",
@@ -2199,7 +2204,7 @@
     "error": "erreur",
     "open": "Ouvrir",
     "saveAll": "Tout enregistrer dans un dossier",
-    "saved": "Fichiers enregistrés : {{n}} — {{folder}}",
+    "saved": "Fichiers téléchargés : {{n}} — ils sont dans les téléchargements du navigateur",
     "blocksFailed": "blocs non doublés : {{n}} — {{error}}",
     "exporting": "exportation…",
     "speechOpen": "Lot de fichiers",

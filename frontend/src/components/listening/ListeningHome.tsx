@@ -111,20 +111,18 @@ export default function ListeningHome({ onOpen }: { onOpen: (pid: string) => voi
       setBatchRunning(false);
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
-  /** Writes every recognised recording of the batch in the chosen formats and copies them into one folder. */
+  /** Writes every recognised recording of the batch in the chosen formats and downloads them here. */
   const saveBatch = async () => {
-    let folder: string | undefined;
-    let copied = 0;
+    const files: { url: string; name: string }[] = [];
     for (const it of batch ?? []) {
       if (it.status !== "done" || !it.pid) continue;
-      const files: string[] = [];
-      for (const f of formats) files.push((await listenApi.export(it.pid, f, true, true)).file);
-      const out = await speechApi.exportsToFolder(it.pid, files, folder);
-      if (!out.folder) return null;
-      folder = out.folder;
-      copied += out.copied ?? 0;
+      for (const f of formats) {
+        const made = await listenApi.export(it.pid, f, true, true);
+        files.push({ url: `/listen/${it.pid}/exports/${encodeURIComponent(made.file)}`, name: made.file });
+      }
     }
-    return folder ? { folder, copied } : null;
+    const { downloadFiles } = await import("../../lib/download");
+    return downloadFiles(files);
   };
   const when = (s: number) => new Date(s * 1000).toLocaleString(i18n.language, { dateStyle: "medium", timeStyle: "short" });
 

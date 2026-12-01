@@ -6,6 +6,10 @@ release notes on GitHub are taken from the release's section.
 
 ## Unreleased
 
+### Added
+
+- **Results are saved to your own computer, not the server's** — every finished transcript, voicing file and clip set now has a **Download** button beside it. The browser fetches the file and puts it in its own downloads folder, so a server without a screen — running headless over the network — no longer blocks saving: previously the only way to keep a result was «Save as», a folder dialog that only exists on a machine with a desktop. The transcript export dialog, the batch «Save all» and the clip list all download now; the server-side dialog stays as a button for the case when the studio runs on your own computer and is labelled as needing a screen there.
+
 ## 0.5.0 — 2026-11-10
 
 ### Added

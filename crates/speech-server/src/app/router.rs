@@ -159,6 +159,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/listen/{pid}/transcribe", post(listen_api::transcribe))
         .route("/listen/{pid}/cut", post(listen_api::cut))
         .route("/listen/{pid}/export", post(listen_api::export))
+        .route("/listen/{pid}/exports/{file}", get(listen_api::export_file))
         .route("/listen/subtitle-rules", get(listen_api::subtitle_rules))
         .route("/listen/{pid}/stats", get(listen_api::stats))
         .route("/listen/{pid}/check", post(listen_api::check))

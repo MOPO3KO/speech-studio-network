@@ -1208,7 +1208,7 @@
     "fromFilesHint": "Un lote de archivos de texto: cada archivo es un bloque con su nombre",
     "perBlock": "Cada bloque en un archivo aparte (lote)",
     "clipsDone": "Archivos listos: {{n}}",
-    "clipsToFolder": "Guardar todo en una carpeta…",
+    "clipsToFolder": "Descargar cortes",
     "splitMode": "Cómo cortar el texto",
     "continuation": "Entonación continua",
     "continuationHint": "Cada bloque se locuta siguiendo al anterior: el tono y el ritmo continúan como en el habla real. Una toma nueva vuelve a locutar los bloques siguientes.",
@@ -1383,7 +1383,8 @@
     "way_book": "Libro",
     "way_subs": "Subtítulos",
     "way_podcast": "Pódcast",
-    "way_more": "Más"
+    "way_more": "Más",
+    "clipsDownloaded": "Descargados {{n}} archivos de cortes"
   },
   "tags": {
     "emotion": "Emoción",
@@ -1590,7 +1591,11 @@
     "reveal": "Mostrar en la carpeta",
     "savedTo": "Guardado: {{path}}",
     "title": "Archivos del proyecto",
-    "none": "Aún no se ha exportado nada"
+    "none": "Aún no se ha exportado nada",
+    "download": "Descargar {{file}}",
+    "downloadHint": "Guardar {{file}} en las descargas de este equipo: no hace falta ningún diálogo en el servidor",
+    "downloaded": "Descargado: {{file}}",
+    "saveOnServer": "Guardar en el servidor (requiere pantalla allí)"
   },
   "history": {
     "open": "Historial",
@@ -2199,7 +2204,7 @@
     "error": "error",
     "open": "Abrir",
     "saveAll": "Guardar todo en una carpeta",
-    "saved": "Archivos guardados: {{n}} — {{folder}}",
+    "saved": "Archivos descargados: {{n}} — están en las descargas del navegador",
     "blocksFailed": "bloques sin voz: {{n}} — {{error}}",
     "exporting": "exportando…",
     "speechOpen": "Lote de archivos",

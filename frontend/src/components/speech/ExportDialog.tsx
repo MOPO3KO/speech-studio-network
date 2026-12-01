@@ -183,8 +183,14 @@ export default function ExportDialog({ pid, project, onChange, flush, onClose, o
             {clips && (
               <div className="space-y-1.5">
                 <p className="text-[12px]">{t("speech.clipsDone", { n: clips.length })}</p>
-                <button onClick={() => speechApi.exportsToFolder(pid, recipe ? [...clips, recipe] : clips).then((r) => setClipsSaved(r.folder), (e: unknown) => setError(errorText(e)))} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--color-accent)] text-[var(--color-on-accent)] text-[12px] font-semibold">{t("speech.clipsToFolder")}</button>
-                {clipsSaved && <p className="text-[11px] text-[var(--color-muted)] break-all">{t("files.savedTo", { path: clipsSaved })}</p>}
+                {/* Файлы нарезки скачиваются в браузер: папку на сервере выбирать не нужно. */}
+                <button onClick={() => {
+                  const wanted = recipe ? [...clips, recipe] : clips;
+                  void import("../../lib/download").then(({ downloadFiles }) =>
+                    downloadFiles(wanted.map((f) => ({ url: speechApi.exportUrl(pid, f), name: f })))
+                      .then((r) => setClipsSaved(r.failed ? r.failed : t("speech.clipsDownloaded", { n: r.done }))));
+                }} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--color-accent)] text-[var(--color-on-accent)] text-[12px] font-semibold">{t("speech.clipsToFolder")}</button>
+                {clipsSaved && <p className="text-[11px] text-[var(--color-muted)] break-all">{clipsSaved}</p>}
               </div>
             )}
             <p className="text-[12px] text-[var(--color-muted)]">{t("speech.exportLoudness", { preset: t(`speech.loudness_${project.settings.loudness}`) })}</p>

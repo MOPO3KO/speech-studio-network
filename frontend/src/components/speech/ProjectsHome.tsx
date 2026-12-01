@@ -133,25 +133,22 @@ export default function ProjectsHome({ onOpen }: { onOpen: (pid: string) => void
     setBatchRunning(false);
     load();
   };
-  /** Exports every voiced project of the batch in one format and copies the files into one folder. */
+  /** Exports every voiced project of the batch in one format and downloads the files here. */
   const saveBatch = async () => {
-    let folder: string | undefined;
-    let copied = 0;
+    const files: { url: string; name: string }[] = [];
     for (const [i, it] of (batch ?? []).entries()) {
       if (it.status !== "done" || !it.pid) continue;
       setBatch((xs) => xs && xs.map((x, j) => (j === i ? { ...x, status: "working", pct: 0, detail: t("batch.exporting") } : x)));
       try {
         const { job_id } = await speechApi.export(it.pid, format);
         const r = (await api.watchJob(job_id, () => undefined)) as { file: string };
-        const out = await speechApi.exportsToFolder(it.pid, [r.file], folder);
-        if (!out.folder) return null;
-        folder = out.folder;
-        copied += out.copied ?? 0;
+        files.push({ url: speechApi.exportUrl(it.pid, r.file), name: r.file });
       } finally {
         setBatch((xs) => xs && xs.map((x, j) => (j === i ? { ...x, status: "done", pct: 100, detail: undefined } : x)));
       }
     }
-    return folder ? { folder, copied } : null;
+    const { downloadFiles } = await import("../../lib/download");
+    return downloadFiles(files);
   };
   const create = async () => {
     setBusy(true);

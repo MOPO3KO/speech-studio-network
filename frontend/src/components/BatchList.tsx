@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, FolderDown, Loader2, Square, X } from "lucide-react";
+import { Check, Download, Loader2, Square, X } from "lucide-react";
 import { named } from "../lib/a11y";
 
 export type BatchItem = {
@@ -23,13 +23,17 @@ export default function BatchList({ title, items, running, options, onOpen, onSa
   /** The settings of "Save all" (formats), shown beside it. */
   options?: ReactNode;
   onOpen: (pid: string) => void;
-  /** Saves every finished file into one folder the user picks; null when the pick was cancelled. */
-  onSaveAll: () => Promise<{ folder: string; copied: number } | null>;
+  /**
+   * Saves every finished file. The browser downloads them to this computer, so no folder on the
+   * server has to be picked: a server without a screen has no such dialog.
+   * Answers how many files were saved and the first problem, if any.
+   */
+  onSaveAll: () => Promise<{ done: number; failed: string | null }>;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<{ folder: string; copied: number } | null>(null);
+  const [saved, setSaved] = useState<{ done: number; failed: string | null } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const done = items.filter((i) => i.status === "done").length;
   const finished = items.filter((i) => i.status === "done" || i.status === "error").length;
@@ -46,7 +50,7 @@ export default function BatchList({ title, items, running, options, onOpen, onSa
   return (
     <section aria-label={title} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
       <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--color-border)]">
-        <FolderDown size={15} className="text-[var(--color-accent)]" />
+        <Download size={15} className="text-[var(--color-accent)]" />
         <h2 className="text-[13px] font-semibold">{title}</h2>
         <span className="text-[11px] tabnum text-[var(--color-muted)]">{t("batch.progress", { done: finished, total: items.length })}</span>
         <button onClick={onClose} disabled={running} className="ml-auto p-1 rounded-md text-[var(--color-muted)] hover:text-[var(--color-text)] disabled:opacity-30" {...named(t("a11y.close"))}><X size={14} /></button>
@@ -76,10 +80,11 @@ export default function BatchList({ title, items, running, options, onOpen, onSa
         {options}
         <button onClick={() => void save()} disabled={running || saving || done === 0}
           className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--color-accent)] text-[var(--color-on-accent)] text-[12px] font-semibold disabled:opacity-40">
-          {saving ? <Loader2 size={13} className="animate-spin" /> : <FolderDown size={13} />}{t("batch.saveAll")}
+          {saving ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}{t("batch.saveAll")}
         </button>
       </div>
-      {saved && <p role="status" className="px-3 pb-2 text-[12px] text-[var(--color-accent)] break-words">{t("batch.saved", { n: saved.copied, folder: saved.folder })}</p>}
+      {saved && <p role="status" className="px-3 pb-2 text-[12px] text-[var(--color-accent)] break-words">{t("batch.saved", { n: saved.done })}</p>}
+      {saved?.failed && <p role="alert" className="px-3 pb-2 text-[12px] text-[var(--color-warn)] break-words">{saved.failed}</p>}
       {failed && <p role="alert" className="px-3 pb-2 text-[12px] text-[var(--color-warn)] break-words">{failed}</p>}
     </section>
   );

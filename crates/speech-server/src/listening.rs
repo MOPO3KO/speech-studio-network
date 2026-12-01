@@ -22,7 +22,7 @@ pub(crate) use transcript::export_transcript;
 
 pub(crate) mod http {
     pub(crate) use super::api::{
-        aligned, audio, check, cut, export, from_path, get, put, record_live, record_start, record_stop, separate_file, speaker_forget,
+        aligned, audio, check, cut, export, export_file, from_path, get, put, record_live, record_start, record_stop, separate_file, speaker_forget,
         speaker_profiles, speaker_remember, speakers_match, stats, subtitle_rules, to_speech, transcribe, upload, voices, watch_start,
         watch_status, watch_stop,
     };

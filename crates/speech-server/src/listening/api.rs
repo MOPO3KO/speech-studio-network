@@ -245,6 +245,19 @@ pub async fn audio(State(st): State<AppState>, AxPath(pid): AxPath<String>, req:
     crate::app::serve_file_range(&path, req, None).await
 }
 
+/// GET /listen/{pid}/exports/{file} — готовый файл стенограммы с сервера: его забирает браузер
+/// пользователя при скачивании, поэтому диалог выбора папки на сервере не нужен.
+pub async fn export_file(State(st): State<AppState>, AxPath((pid, file)): AxPath<(String, String)>, req: axum::http::Request<axum::body::Body>) -> Response {
+    if !crate::platform::workspace::is_pid(&pid) || file.contains('/') || file.contains('\\') || file.contains("..") {
+        return refuse(StatusCode::BAD_REQUEST, "bad_request", file);
+    }
+    let path = crate::listening::project_dir(&st.workspace, &pid).join("exports").join(&file);
+    if !path.is_file() {
+        return refuse(StatusCode::NOT_FOUND, "no_file", file);
+    }
+    crate::app::serve_file_range(&path, req, Some(file)).await
+}
+
 fn enqueue_job(st: &AppState, pid: &str, kind: jobs::JobKind, run: fn(&ListenPaths, &str, &dyn Fn(Value)) -> Result<Value, String>) -> impl std::future::Future<Output = Response> {
     let p = paths(st);
     let (jobs, pid) = (st.jobs.clone(), pid.to_string());

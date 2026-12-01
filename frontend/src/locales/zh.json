@@ -1208,7 +1208,7 @@
     "fromFilesHint": "从文本文件批量创建：每个文件成为一个以其命名的文本块",
     "perBlock": "每个文本块单独成文件（批量）",
     "clipsDone": "已生成文件：{{n}}",
-    "clipsToFolder": "全部保存到文件夹…",
+    "clipsToFolder": "下载片段",
     "splitMode": "如何切分文本",
     "continuation": "连贯语调",
     "continuationHint": "每个块在前一块的基础上配音，语调和节奏像真人说话一样延续。新配音会让其后的块重新配音。",
@@ -1383,7 +1383,8 @@
     "way_book": "书籍",
     "way_subs": "字幕",
     "way_podcast": "播客",
-    "way_more": "更多"
+    "way_more": "更多",
+    "clipsDownloaded": "已下载 {{n}} 个片段文件"
   },
   "tags": {
     "emotion": "情绪",
@@ -1590,7 +1591,11 @@
     "reveal": "在文件夹中显示",
     "savedTo": "已保存：{{path}}",
     "title": "项目文件",
-    "none": "尚未导出任何内容"
+    "none": "尚未导出任何内容",
+    "download": "下载 {{file}}",
+    "downloadHint": "将 {{file}} 保存到本机下载文件夹——无需服务器对话框",
+    "downloaded": "已下载：{{file}}",
+    "saveOnServer": "保存到服务器（需要服务器有屏幕）"
   },
   "history": {
     "open": "历史",
@@ -2199,7 +2204,7 @@
     "error": "出错",
     "open": "打开",
     "saveAll": "全部保存到文件夹",
-    "saved": "已保存文件：{{n}} — {{folder}}",
+    "saved": "已下载文件：{{n}} —— 它们在本机浏览器的下载中",
     "blocksFailed": "未配音的段落：{{n}} — {{error}}",
     "exporting": "导出中…",
     "speechOpen": "批量文件",
