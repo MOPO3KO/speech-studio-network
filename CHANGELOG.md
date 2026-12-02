@@ -14,6 +14,12 @@ release notes on GitHub are taken from the release's section.
 
 - **Folder dialogs no longer freeze the interface in network mode** — a server that has an X display but is reached over the network used to open a folder dialog nobody could see or press, and the request hung with no answer at all; now the server answers «this server has no graphical session» at once (a few milliseconds instead of never) and the interface switches to picking the folder in the browser. Checked on the live install: `/pick-folder` had returned no response at all.
 
+## 0.5.1 — 2026-11-19
+
+### Fixed
+
+- **ONNX Runtime downloads** now use the Speech Studio mirror because the upstream 1.28.2 URLs returned 404. Setup downloads the runtime automatically; no manual download is needed. The Windows CUDA archive was repacked from a verified installation and contains the same DLLs. Existing installations with the original archive or the official workaround do not need to download it again.
+
 ## 0.5.0 — 2026-11-10
 
 ### Added
