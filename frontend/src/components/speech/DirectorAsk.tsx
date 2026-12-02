@@ -16,7 +16,7 @@ export default function DirectorAsk({ mode, count, busy, error, onRun, onClose }
   const ready = mode === "extend" || text.trim().length > 0;
   const box = "bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-md px-2 py-1.5 text-[13px] focus:border-[var(--color-accent)] focus:outline-none";
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-center glass-scrim anim-fade" onClick={() => { if (!busy) onClose(); }}>
+    <div className="fixed inset-0 z-[60] grid place-items-center glass-scrim anim-fade">
       <form role="dialog" aria-modal="true" aria-label={title} className="w-[min(94vw,560px)] rounded-xl glass-panel anim-pop p-5 space-y-3" onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => { e.preventDefault(); if (ready && !busy) onRun(text.trim(), minutes); }}>
         <div className="flex items-center gap-2">

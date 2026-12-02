@@ -36,7 +36,7 @@ export default function QuickListen({ start, onOpen, onClose }: { start: Start; 
     try { await navigator.clipboard.writeText(made.text); setCopied(true); } catch (e) { setError(errorText(e)); }
   };
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-center glass-scrim anim-fade" onClick={() => { if (!busy) onClose(); }}>
+    <div className="fixed inset-0 z-[60] grid place-items-center glass-scrim anim-fade">
       <div role="dialog" aria-modal="true" aria-label={t("listen.quickTitle")} onClick={(e) => e.stopPropagation()} className="w-[min(94vw,620px)] max-h-[90vh] flex flex-col rounded-xl glass-panel anim-pop p-5 gap-3">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold flex items-center gap-2"><Sparkles size={16} className="text-[var(--color-accent)]" />{t("listen.quickTitle")}</h2>

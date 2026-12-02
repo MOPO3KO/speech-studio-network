@@ -36,7 +36,7 @@ export default function ListenExport({ pid, onClose }: { pid: string; onClose: (
   };
   const toggle = (on: boolean) => `px-2.5 py-1 rounded-md border text-[12px] ${on ? "border-[var(--color-accent)] text-[var(--color-accent)]" : "border-[var(--color-border)] text-[var(--color-muted)]"}`;
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-center glass-scrim anim-fade" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] grid place-items-center glass-scrim anim-fade">
       <div role="dialog" aria-modal="true" aria-labelledby="le-title" className="w-[min(94vw,640px)] max-h-[90vh] flex flex-col rounded-xl glass-panel anim-pop p-5 gap-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 id="le-title" className="font-semibold">{t("listen.exportTitle")}</h2>

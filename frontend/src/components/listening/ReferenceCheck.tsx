@@ -35,7 +35,7 @@ export default function ReferenceCheck({ pid, reference, onReference, onAlign, o
   };
   const counts = result ? { deleted: 0, inserted: 0, substituted: 0, ...Object.fromEntries(["deleted", "inserted", "substituted"].map((k) => [k, result.ops.filter((o) => o.op === k).length])) } : null;
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-center glass-scrim anim-fade" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] grid place-items-center glass-scrim anim-fade">
       <div role="dialog" aria-modal="true" aria-labelledby="rc-title" className="w-[min(94vw,760px)] max-h-[90vh] flex flex-col rounded-xl glass-panel anim-pop p-5 gap-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 id="rc-title" className="font-semibold flex items-center gap-2"><FileCheck2 size={16} className="text-[var(--color-accent)]" />{t("listen.checkTitle")}</h2>

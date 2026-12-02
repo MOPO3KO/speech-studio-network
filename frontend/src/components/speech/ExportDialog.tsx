@@ -94,7 +94,7 @@ export default function ExportDialog({ pid, project, onChange, flush, onClose, o
   const tooLong = (problems ?? []).some((p) => p.state === "duration");
   const counts = (problems ?? []).reduce<Record<string, number>>((a, p) => { a[p.state] = (a[p.state] ?? 0) + 1; return a; }, {});
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-center glass-scrim anim-fade" onClick={() => { if (!busy) onClose(); }}>
+    <div className="fixed inset-0 z-[60] grid place-items-center glass-scrim anim-fade">
       <div role="dialog" aria-modal="true" aria-labelledby="ex-title" className="w-[min(94vw,460px)] rounded-xl glass-panel anim-pop p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 id="ex-title" className="font-semibold">{t("speech.exportTitle")}</h2>

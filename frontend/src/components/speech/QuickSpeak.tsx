@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, Sparkles, X } from "lucide-react";
 import { speechApi } from "../../lib/speech";
@@ -21,7 +21,6 @@ export default function QuickSpeak({ onOpen, onClose }: { onOpen: (pid: string) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<{ pid: string; file: string } | null>(null);
-  const player = useRef<HTMLAudioElement>(null);
   useEscapeLayer(() => { if (!busy) onClose(); });
   const speak = async () => {
     setBusy(true);
@@ -38,9 +37,17 @@ export default function QuickSpeak({ onOpen, onClose }: { onOpen: (pid: string) 
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
   const field = "w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-md px-2 py-1.5 text-[13px] focus:border-[var(--color-accent)] focus:outline-none";
+  /**
+   * Окно закрывается только крестиком (и Escape) — не кликом по подложке.
+   *
+   * Почему так. Раньше щелчок по затемнённой подложке закрывал окно. Но когда человек выделяет
+   * текст мышью и ведёт мышь мимо окна, отпускание кнопки приходится на подложку — окно
+   * закрывалось посреди выделения, и написанный текст терялся. То же было при щелчке рядом
+   * с окном, чтобы просто убрать курсор из поля. Поэтому подложка больше ничего не закрывает.
+   */
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-center glass-scrim anim-fade" onClick={() => { if (!busy) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label={t("quick.title")} onClick={(e) => e.stopPropagation()} className="w-[min(94vw,560px)] rounded-xl glass-panel anim-pop p-5 space-y-3">
+    <div className="fixed inset-0 z-[60] grid place-items-center glass-scrim anim-fade">
+      <div role="dialog" aria-modal="true" aria-label={t("quick.title")} className="w-[min(94vw,560px)] rounded-xl glass-panel anim-pop p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold flex items-center gap-2"><Sparkles size={16} className="text-[var(--color-accent)]" />{t("quick.title")}</h2>
           <button onClick={onClose} disabled={busy} className="text-[var(--color-muted)] hover:text-[var(--color-text)] disabled:opacity-30" {...named(t("a11y.close"))}><X size={16} /></button>
@@ -65,7 +72,7 @@ export default function QuickSpeak({ onOpen, onClose }: { onOpen: (pid: string) 
         {error && <p role="alert" className="text-[12px] text-[var(--color-warn)] break-words">{error}</p>}
         {made && (
           <div className="space-y-2">
-            <audio ref={player} controls src={speechApi.exportUrl(made.pid, made.file)} className="w-full h-9" aria-label={t("quick.result")} />
+            <audio controls src={speechApi.exportUrl(made.pid, made.file)} className="w-full h-9" aria-label={t("quick.result")} />
             <FileActions pid={made.pid} file={made.file} />
           </div>
         )}

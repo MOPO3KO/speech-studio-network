@@ -12,6 +12,7 @@ release notes on GitHub are taken from the release's section.
 
 ### Fixed
 
+- **A window no longer closes while you select text in it** — «Quick voice», the quick recognition window and the other windows with a field or readable text used to close on a click on the dimmed background. Selecting text with the mouse and pulling past the window edge released the button on that background, so the window vanished mid-selection and what you had typed was lost; clicking beside the window to take the cursor out of the field did the same. Those windows now close only with the cross and Escape. Checked with real mouse events on the live install: the whole text is selected (90 of 90 characters), the window stays, the text stays, and the cross closes it.
 - **Folder dialogs no longer freeze the interface in network mode** — a server that has an X display but is reached over the network used to open a folder dialog nobody could see or press, and the request hung with no answer at all; now the server answers «this server has no graphical session» at once (a few milliseconds instead of never) and the interface switches to picking the folder in the browser. Checked on the live install: `/pick-folder` had returned no response at all.
 
 ## 0.5.1 — 2026-11-19
