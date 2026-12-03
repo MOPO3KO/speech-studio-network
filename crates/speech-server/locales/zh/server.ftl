@@ -1022,6 +1022,10 @@ acpp-no-libraries = audio.cpp 引擎无法启动：缺少其 CUDA 库（{ $files
 acpp-no-cuda-build = 已选择显卡（CUDA），但这台电脑没有能运行 audio.cpp 引擎的 NVIDIA 显卡：需要 Maxwell 或更新的显卡及 525 或更新的驱动。请在 设置 → 模型 中选择 Vulkan 或处理器
 acpp-no-model = 未下载 audio.cpp 引擎的模型「{ $model }」：请在 设置 → 模型 中下载
 acpp-error = audio.cpp 引擎：{ $error }
+acpp-custom-build = 自定义构建
+acpp-custom-note = 引擎是手动构建的，不是从 GitHub 下载的：工作室不会用官方构建替换它，以免修复丢失。
+acpp-custom-blocked = Студия не ставит заводскую сборку поверх своей: сначала уберите пометку сборки (файл custom-build.json в папке движка), если замена действительно нужна.
+
 acpp-out-of-memory = audio.cpp 引擎显存不足：请在 设置 → 模型 中选择更轻的 Higgs 量化、缩短段落，或关闭占用显卡的程序（{ $error }）
 acpp-no-device = 这台电脑没有为 audio.cpp 引擎选择的设备：请在 设置 → 模型 中为配音或识别选择其他设备（{ $error }）
 update-reason-transcribe-own-ggml = 用 Qwen3-TTS 配音后识别不再失败：引擎的库有了自己的名称

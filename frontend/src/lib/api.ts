@@ -195,6 +195,8 @@ export type SetupComponent = {
   size: number; installed: boolean; bytesOnDisk: number;
   spaceNeeded: number;   // место на томе моделей под докачку (остаток + распаковка архивов)
   missing: string[]; detail?: string | null; externalUrl?: string | null; vram?: number; fitsVram?: boolean | null; takenFrom?: string | null;
+  /** Своя сборка движка на диске (пометка рядом с программой): студия такую не перекачивает. */
+  custom?: { label: string; note: string; built: string } | null;
 };
 // Фоновая закачка (мимо GPU-очереди): её состояние приходит в /setup/status.active, опрос вместо SSE.
 export type DownloadStatus = "downloading" | "completed" | "paused" | "interrupted" | "failed";
@@ -219,6 +221,8 @@ export type SetupStatus = {
   updates: { id: string; name: string; reason: string }[];
   downloadPending: number; driverOk: boolean; llamaBuild: string; llamaNote: string | null;
   modelsDir: string; freeBytes: number | null; gpu: GpuReport; active: DownloadJob | null;
+  /** Какая сборка и какой режим стоит на каждой стадии: choice — что выбрано, build — что запускается. */
+  engineModes?: { stage: string; choice: string; build: string; folder: string; custom: boolean }[];
 };
 export type ImportResult = { imported: string[]; files: number; errors: string[]; status: SetupStatus };
 

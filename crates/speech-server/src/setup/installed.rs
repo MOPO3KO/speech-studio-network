@@ -57,6 +57,25 @@ pub(super) fn file_installed(repo_root: &Path, f: &FileSpec) -> bool {
     }
 }
 
+/// Своя сборка компонента: пометка лежит в папке сборки этого компонента.
+///
+/// Компонент назван папкой сборки (`audiocpp-cuda12`, `audiocpp-vulkan`, ...), а сборка «auto»
+/// называется `higgs-engine`. Поэтому ищем пометку по папке: у `higgs-engine` — папке сборки,
+/// которую запускает «auto», у остальных — папке с тем же именем.
+fn custom_build_of(repo_root: &Path, id: &str) -> Option<crate::engines::acpp::CustomBuild> {
+    use acpp_server::asset::Build;
+    let build = match id {
+        "higgs-engine" => Some(crate::engines::acpp::build()),
+        "audiocpp-cuda13" => Some(Build::Cuda13),
+        "audiocpp-cuda12" => Some(Build::Cuda12),
+        "audiocpp-vulkan" => Some(Build::Vulkan),
+        "audiocpp-cpu" => Some(Build::Cpu),
+        "audiocpp-metal" => Some(Build::Metal),
+        _ => None,
+    }?;
+    crate::engines::acpp::custom_build(repo_root, build)
+}
+
 /// Статус компонента на диске.
 pub fn component_status(repo_root: &Path, c: &Component) -> ComponentStatus {
     let system = if FOUND_IN_SYSTEM_DIR.contains(&c.id) { system_dir() } else { None };
@@ -120,5 +139,6 @@ pub(super) fn status_with_system_dir(repo_root: &Path, c: &Component, system: Op
         vram: vram_estimate(c.id),
         fits_vram: None,
         taken_from: lock(taken()).get(c.id).cloned(),
+        custom: custom_build_of(repo_root, &c.id),
     }
 }

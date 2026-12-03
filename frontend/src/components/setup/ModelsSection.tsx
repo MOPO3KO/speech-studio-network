@@ -21,6 +21,7 @@ import RemoveComponent from "../RemoveComponent";
 import ConfirmDialog from "../ConfirmDialog";
 import Hint from "../Hint";
 import { takenFromLabel } from "../../lib/programs";
+import { appPaths } from "../../lib/fsPicker";
 
 // Модели и компоненты в настройках: список из /setup/status с кнопками скачки/докачки и прогрессом.
 // part="cloud" — раздел «Облако» (ключ OpenRouter и потоки) на том же состоянии выбора.
@@ -41,6 +42,8 @@ export default function ModelsSection({ part = "models" }: { part?: "models" | "
   const [err, setErr] = useState<string | null>(null);            // ошибки скачки/импорта — показываем, не глотаем
   /** Открыт выбор папки моделей на сервере: нужен, когда у сервера нет экрана для системного диалога. */
   const [pickServer, setPickServer] = useState(false);
+  /** Выбор папки с весами одного компонента (кнопка с папкой у строки компонента): id компонента. */
+  const [pickServerFor, setPickServerFor] = useState<string | null>(null);
   // Облачные движки OpenRouter — НЕ отдельный блок, а альтернатива локальному движку ВНУТРИ каждой группы
   // (перевод: Gemma|свой сервер|OpenRouter, TTS: Higgs|OpenRouter), как Parakeet|Whisper в ASR. Ключ общий на все стадии.
   const [orVoices, setOrVoices] = useState<{ name: string; gender: string; age: string; ru: boolean }[]>([]);
@@ -100,11 +103,18 @@ export default function ModelsSection({ part = "models" }: { part?: "models" | "
   useChanged(SELECTION_CHANGED, () => { loadCap(); refreshStatus().catch(setupErr); });
   const browseId = async (id: string) => {
     if (prog) return;
+    // Папка с весами одного компонента — тоже папка сервера: без экрана сразу список папок.
+    let screen = false;
+    try { screen = (await appPaths()).has_screen === true; } catch { screen = false; }
+    if (!screen) { setPickServerFor(id); return; }
     try {
       const r = await api.setupBrowse(id);
       if (r.picked) adopt(r.status);
       if (r.errors.length > 0) setErr(`${t("downloads.importErrors")} · ${r.errors.join("; ")}`);
-    } catch (e) { setupErr(e); }
+    } catch (e) {
+      if (e instanceof SetupError && e.code === "no_gui") setPickServerFor(id);
+      else setupErr(e);
+    }
   };
   const browseBtn = (id: string) => (
     <button onClick={() => browseId(id)} disabled={!!prog} title={t("settings.browseFolder")}
@@ -142,12 +152,24 @@ export default function ModelsSection({ part = "models" }: { part?: "models" | "
   const rowView = (c: SetupComponent) => {
     const pct = partPct(c.id);
     const active = pct != null;
+    // Своя сборка: студия её не перекачивает, и человек должен это видеть — иначе неясно, почему
+    // кнопка «Перекачать» не сработает и откуда взялся нестандартный движок.
+    const custom = c.custom ?? null;
     return (
       <div key={c.id} className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-[var(--color-surface-2)] border border-[var(--color-border)]">
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${c.installed ? "bg-[var(--color-accent)]" : "bg-[var(--color-muted)]"}`} />
         <div className="min-w-0 flex-1">
-          <div className="text-[12px] font-medium truncate">{c.name} {c.purpose && <Hint text={c.purpose} />}</div>
+          <div className="text-[12px] font-medium truncate">
+            {c.name} {c.purpose && <Hint text={c.purpose} />}
+            {custom && (
+              <span className="ml-1.5 align-middle text-[9px] px-1.5 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-accent)] text-[var(--color-accent)] uppercase tracking-wider"
+                title={`${custom.note || t("settings.customNote")}${custom.built ? `\n${custom.built}` : ""}`}>
+                {custom.label || t("settings.customBuild")}
+              </span>
+            )}
+          </div>
           <div className="mono text-[10px] text-[var(--color-muted)] break-words">{c.vram ? `${fmtBytes(c.vram)} VRAM · ` : ""}{fmtBytes(c.size)} {t("settings.disk")}</div>
+          {custom && <div className="text-[10.5px] text-[var(--color-accent)] break-words">{t("settings.customNote")}</div>}
           {c.takenFrom && <div className="text-[10px] text-[var(--color-accent)]">{takenFromLabel(t, c.takenFrom)}</div>}
         </div>
         {active ? (
@@ -159,12 +181,14 @@ export default function ModelsSection({ part = "models" }: { part?: "models" | "
           <div className="flex items-center gap-1.5 shrink-0">
             <RemoveComponent c={c} disabled={!!prog} onDone={(s) => { adopt(s); loadCap(); }} onError={setErr} />
             {browseBtn(c.id)}
-            {c.fitsVram === false && !c.installed
-              ? <span className="text-[11px] text-[var(--color-warn)]">{t("setup.noVramShort")}</span>
-              : <button onClick={() => dl([c.id])} disabled={!!prog}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[12px] border border-[var(--color-border)] text-[var(--color-accent-2)] hover:border-[var(--color-accent)] disabled:opacity-40">
-                  {c.installed ? <RefreshCw size={12} /> : <Download size={12} />}{c.installed ? t("settings.redownload") : t("setup.downloadOne")}
-                </button>}
+            {custom
+              ? <span className="text-[11px] text-[var(--color-accent)]" title={t("settings.customNote")}>{t("settings.customLocked")}</span>
+              : c.fitsVram === false && !c.installed
+                ? <span className="text-[11px] text-[var(--color-warn)]">{t("setup.noVramShort")}</span>
+                : <button onClick={() => dl([c.id])} disabled={!!prog}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[12px] border border-[var(--color-border)] text-[var(--color-accent-2)] hover:border-[var(--color-accent)] disabled:opacity-40">
+                    {c.installed ? <RefreshCw size={12} /> : <Download size={12} />}{c.installed ? t("settings.redownload") : t("setup.downloadOne")}
+                  </button>}
           </div>
         )}
       </div>
@@ -241,6 +265,18 @@ export default function ModelsSection({ part = "models" }: { part?: "models" | "
   // аналогии с провайдерами. Независимый ключ на стадию (tts_backend / sep_backend / diar_backend / asr_backend).
   // Озвучка, распознавание, сепарация и диаризация идут на audio.cpp, transcribe.cpp и BSRoformer, у которых
   // есть сборки Vulkan и CUDA 12.9.
+  //
+  // Под каждой кнопкой написано, ЧТО она запускает на этой машине: «Авто» может дать CUDA 12.9, хотя
+  // человек этого не выбирал, а у сборки может стоять пометка «своя» — её студия не перекачивает.
+  // Без этих подписей выбор режима не виден: «Авто» и явный выбор выглядят одинаково.
+  const stageMode = (k: string) => (status.engineModes ?? []).find((m) => `${m.stage}_backend` === k);
+  const modeCaption = (k: string, id: string) => {
+    const m = stageMode(k);
+    if (!m) return "";
+    if (id === "auto") return `${t("settings.runsOn")} ${m.build}${m.custom ? ` · ${t("settings.customBuild")}` : ""}`;
+    // Явный выбор: сборка та же, что запускается, но подпись «запускается» остаётся только у выбранной.
+    return (selv(k) || "auto") === id ? `${m.build}${m.custom ? ` · ${t("settings.customBuild")}` : ""}` : "";
+  };
   const backendTabs = (k: string) => {
     const cur = selv(k) || "auto";
     const gpuOff = !status.gpu.cudaBuild;
@@ -249,7 +285,10 @@ export default function ModelsSection({ part = "models" }: { part?: "models" | "
         {([["auto", t("settings.auto")], ["gpu", "GPU (CUDA)"], ["vulkan", "Vulkan"], ["cpu", "CPU"]] as const).map(([id, label]) => (
           <button key={id} onClick={() => setSel(k, id)} disabled={id === "gpu" && gpuOff && cur !== "gpu"}
             title={id === "gpu" && gpuOff ? gpuReasonText(status.gpu) : undefined}
-            className={`flex-1 px-2 py-1.5 rounded-md text-[12px] font-medium border transition-colors ${cur === id ? "border-[var(--color-accent)] bg-[color-mix(in_oklab,var(--color-accent)_14%,transparent)] text-[var(--color-text)]" : "border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]"} disabled:opacity-40`}>{label}</button>
+            className={`flex-1 px-2 py-1.5 rounded-md text-[12px] font-medium border transition-colors ${cur === id ? "border-[var(--color-accent)] bg-[color-mix(in_oklab,var(--color-accent)_14%,transparent)] text-[var(--color-text)]" : "border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]"} disabled:opacity-40`}>
+            <span className="block leading-tight">{label}</span>
+            <span className={`block text-[9px] leading-tight font-normal ${cur === id ? "text-[var(--color-accent)]" : "text-[var(--color-muted)]"}`}>{modeCaption(k, id)}</span>
+          </button>
         ))}
       </div>
     );
@@ -261,19 +300,53 @@ export default function ModelsSection({ part = "models" }: { part?: "models" | "
   );
   const needsGemma = llmProviderOf(cap?.selection, "llm") === "local";
 
+  /**
+   * Выбор готовой папки с моделями — это папка **сервера**: веса читает сервер.
+   *
+   * Раньше здесь сначала вызывался системный диалог сервера (`/setup/browse`), а окно выбора
+   * папок открывалось только после его отказа. У сервера без экрана отказ приходит сразу, и
+   * человек видел красную строку «Ошибка закачки · У этого сервера нет графического сеанса» —
+   * то есть выглядело как поломка, хотя окно уже открывалось. Теперь при сервере без экрана
+   * сразу показываем список папок сервера, без промежуточного отказа.
+   */
   const browse = async () => {
     if (prog) return;
+    // Есть ли у сервера экран: без него системный диалог открыть некому.
+    let screen = false;
+    try { screen = (await appPaths()).has_screen === true; } catch { screen = false; }
+    if (!screen) { setPickServer(true); return; }
     try {
       const r = await api.setupBrowse();
       if (r.picked) adopt(r.status);
       if (r.errors.length > 0) setErr(`${t("downloads.importErrors")} · ${r.errors.join("; ")}`);
     } catch (e) {
-      // У сервера без экрана системного диалога нет: тогда папку моделей выбираем списком в браузере.
-      setPickServer(true);
-      if (!(e instanceof SetupError) || e.code !== "no_gui") setupErr(e);
+      // Отказ 501 — у сервера нет экрана: тогда выбираем папку списком в браузере.
+      if (e instanceof SetupError && e.code === "no_gui") setPickServer(true);
+      else setupErr(e);
     }
   };
   const driverUrl = get("nvidia-driver")?.externalUrl;
+  /** Сводка: на чём работает каждая стадия и своя ли сборка. Одна строка на стадию, без раскрытия. */
+  const engineSummary = () => {
+    const modes = status.engineModes ?? [];
+    if (!modes.length) return null;
+    const title: Record<string, string> = { tts: "settings.stageTts", asr: "settings.stageAsr", sep: "settings.stageSep", diar: "settings.stageDiar" };
+    const choiceWord = (ch: string) => (ch === "auto" ? t("settings.auto") : ch === "gpu" ? "GPU (CUDA)" : ch === "vulkan" ? "Vulkan" : "CPU");
+    return (
+      <div className="mb-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-2)] px-2.5 py-2 space-y-1">
+        <div className="text-[11px] uppercase tracking-[0.14em] text-[var(--color-muted)]">{t("settings.engineTitle")}</div>
+        {modes.map((m) => (
+          <div key={m.stage} className="flex items-center gap-2 text-[12px]">
+            <span className="text-[var(--color-muted)] w-32 shrink-0 truncate">{title[m.stage] ? t(title[m.stage] as never) : m.stage}</span>
+            <span className="mono text-[11px] shrink-0">{choiceWord(m.choice)}</span>
+            <span className="text-[var(--color-muted)]">→</span>
+            <span className="text-[11px]">{m.build}</span>
+            {m.custom && <span className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--color-accent)]/20 text-[var(--color-accent)] uppercase tracking-wider">{t("settings.customBuild")}</span>}
+          </div>
+        ))}
+      </div>
+    );
+  };
 
   return (
     <div>
@@ -281,6 +354,7 @@ export default function ModelsSection({ part = "models" }: { part?: "models" | "
       <div className="mb-3 space-y-2">
         <ModelsFolder status={status} />
         <GpuNotice gpu={status.gpu} driverUrl={driverUrl} />
+        {engineSummary()}
         {(status.gpu.cards.length > 1 || status.gpu.reason === "gpu_missing") && (
           <label className="block px-2.5 py-2 rounded-lg bg-[var(--color-surface-2)] border border-[var(--color-border)] text-[12px]">
             <span className="font-medium">{t("downloads.gpuCard")}</span>
@@ -319,6 +393,25 @@ export default function ModelsSection({ part = "models" }: { part?: "models" | "
           })();
         }}
         onClose={() => setPickServer(false)}
+      />
+      {/* Папка с весами одного компонента: та же папка сервера, только импорт идёт для этого id. */}
+      <ServerFolderPicker
+        open={pickServerFor !== null}
+        title={t("setup.pickModelsFolder")}
+        start={status.modelsDir}
+        onPick={(path) => {
+          const id = pickServerFor;
+          setPickServerFor(null);
+          if (!id) return;
+          void (async () => {
+            try {
+              const r = await api.setupImport(path, id);
+              adopt(r.status);
+              if (r.errors.length > 0) setErr(`${t("downloads.importErrors")} · ${r.errors.join("; ")}`);
+            } catch (e) { setupErr(e); }
+          })();
+        }}
+        onClose={() => setPickServerFor(null)}
       />
       {err && (
         <div className="mb-3 flex items-start gap-2 px-2.5 py-2 rounded-lg border border-[var(--color-danger,#ef4444)]/40 bg-[color-mix(in_oklab,#ef4444_10%,transparent)] text-[11px]">

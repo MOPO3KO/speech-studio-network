@@ -85,6 +85,59 @@ pub fn component(build: Build) -> &'static str {
     }
 }
 
+/// Своя сборка движка: что человек должен знать, кроме её названия.
+///
+/// Обычная сборка приходит архивом с GitHub, и студия её знает по закреплённому хешу архива. Своя
+/// сборка сделана здесь и положена в папку сборки руками — по хешу архива её от заводской не
+/// отличить (запись об установке пишется заново). Поэтому рядом с программой лежит файл-пометка
+/// `custom-build.json`: пока он есть, интерфейс пишет «своя сборка» и не даёт студии молча
+/// перекачать папку заводской сборкой — иначе собственная правка (например, под старую видеокарту)
+/// пропадёт при первом же обновлении.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomBuild {
+    /// Короткая подпись для человека: «своя сборка под V100 (sm_70)».
+    pub label: String,
+    /// Почему она своя и что в ней исправлено — показывается рядом с подписью.
+    pub note: String,
+    /// Когда собрана и из какого исходника (для отчёта, необязательно).
+    pub built: String,
+}
+
+/// Файл-пометка своей сборки: `<data>/tools/<папка сборки>/custom-build.json`.
+pub fn custom_marker(repo_root: &Path, build: Build) -> PathBuf {
+    repo_root.join("tools").join(build.folder()).join("custom-build.json")
+}
+
+/// Прочитать пометку своей сборки, если она есть.
+pub fn custom_build(repo_root: &Path, build: Build) -> Option<CustomBuild> {
+    let text = std::fs::read_to_string(custom_marker(repo_root, build)).ok()?;
+    let v: Value = serde_json::from_str(&text).ok()?;
+    let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    let label = field("label");
+    if label.is_empty() {
+        // Файл есть, но подписи нет: всё равно чужая сборка, подписываем понятным словом.
+        return Some(CustomBuild { label: t!("acpp-custom-build").to_string(), note: field("note"), built: field("built") });
+    }
+    Some(CustomBuild { label, note: field("note"), built: field("built") })
+}
+
+/// Папка сборки, которую запускает выбор стадии (`tts_backend`, `asr_backend` и т.п.).
+pub fn build_for_stage(models_root: &Path, key: &str) -> Result<Build, String> {
+    build_for(crate::engines::models::server_choice(models_root, key))
+}
+
+/// Подпись сборки для человека: «CUDA 12.9», «Vulkan», «CPU».
+pub fn build_label(build: Build) -> &'static str {
+    match build {
+        Build::Cuda13 => "CUDA 13",
+        Build::Cuda12 => "CUDA 12.9",
+        Build::Vulkan => "Vulkan",
+        Build::Cpu => "CPU",
+        Build::Metal => "Metal",
+    }
+}
+
 /// The CUDA runtime component a build needs, if any.
 pub fn runtime_component(build: Build) -> Option<&'static str> {
     match build {

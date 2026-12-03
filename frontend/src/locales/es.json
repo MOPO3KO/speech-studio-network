@@ -172,7 +172,17 @@
     "dlSize": "Se descargarán {{size}}; en disco hacen falta {{need}} (con la descompresión).",
     "dlFree": "Libres: {{free}}.",
     "dlNoSpace": "Solo quedan {{free}} libres: libera espacio o elige otra carpeta de modelos.",
-    "dlVram": "El modelo ocupa unos {{vram}} de memoria de vídeo."
+    "dlVram": "El modelo ocupa unos {{vram}} de memoria de vídeo.",
+    "runsOn": "funciona en",
+    "customBuild": "compilación propia",
+    "customTitle": "Compilación propia del motor",
+    "customNote": "El motor se compiló a mano en lugar de descargarse ya hecho: el estudio nunca lo reemplaza por la versión oficial, para no perder la corrección. Si la sustitución es necesaria, borre custom-build.json de la carpeta del motor.",
+    "stageTts": "locución",
+    "stageAsr": "reconocimiento",
+    "stageSep": "separación",
+    "stageDiar": "diarización",
+    "engineTitle": "Motores y modos",
+    "customLocked": "Se conserva la compilación propia; no se instala la oficial"
   },
   "secrets": {
     "orTitle": "Clave de OpenRouter",

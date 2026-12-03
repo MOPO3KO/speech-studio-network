@@ -18,6 +18,7 @@ import HubTelemetryPreview from "../HubTelemetryPreview";
 import PresetsSection from "./PresetsSection";
 import { ASR_VARIANT_I18N } from "../../lib/modelVariants";
 import { takenFromLabel } from "../../lib/programs";
+import { appPaths } from "../../lib/fsPicker";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -320,12 +321,16 @@ export default function FirstRun() {
           )}
           {!busy && (
             <button onClick={async () => {
+                // Папка с весами — папка сервера. Без экрана системный диалог открыть некому:
+                // сразу показываем список папок сервера, без красной строки об отказе.
+                let screen = false;
+                try { screen = (await appPaths()).has_screen === true; } catch { screen = false; }
+                if (!screen) { setPickServer(true); return; }
                 try {
                   const r = await api.setupBrowse();
                   if (r.picked) { adopt(r.status); setPicked(null); }
                   if (r.errors.length > 0) setErr(`${t("downloads.importErrors")} · ${r.errors.join("; ")}`);
                 } catch (e) {
-                  // У сервера без экрана системного диалога нет: папку с весами выбираем в браузере.
                   if (e instanceof SetupError && e.code === "no_gui") setPickServer(true);
                   else setErr(e instanceof SetupError ? `${errText(e.code)} · ${e.detail}` : String(e));
                 }

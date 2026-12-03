@@ -19,6 +19,7 @@ pub(super) fn dl_error_response(e: setup::DlError) -> Response {
         "busy" => StatusCode::CONFLICT,
         "disk_space" => StatusCode::INSUFFICIENT_STORAGE,
         "nothing_to_download" | "unknown_component" | "not_removable" | "no_ids" => StatusCode::BAD_REQUEST,
+        "custom_build" => StatusCode::CONFLICT,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     };
     (status, Json(json!({ "code": e.code, "detail": e.detail }))).into_response()
@@ -68,6 +69,15 @@ pub(super) async fn setup_download(State(st): State<AppState>, Json(body): Json<
     let ids = body_ids(&body);
     if ids.is_empty() {
         return dl_error_response(setup::DlError::new("no_ids", t!("setup-no-ids")));
+    }
+    // Свою сборку движка студия не перекачивает: заводская сборка затёрла бы папку вместе с правкой.
+    // Человек убирает пометку `custom-build.json`, если замена действительно нужна.
+    let root = st.repo_root.clone();
+    let custom = ids.iter().find(|id| {
+        setup::manifest().iter().any(|c| c.id == id.as_str()) && crate::app::engine_setup::is_custom_build(&root, id)
+    });
+    if custom.is_some() {
+        return dl_error_response(setup::DlError::new("custom_build", t!("acpp-custom-blocked")));
     }
     let dl = st.downloads.clone();
     match tokio::task::spawn_blocking(move || dl.start(ids)).await {

@@ -172,7 +172,17 @@
     "dlSize": "需下载 {{size}}，磁盘需要 {{need}}（含解压）。",
     "dlFree": "可用 {{free}}。",
     "dlNoSpace": "仅剩 {{free}} 可用：请释放空间或选择其他模型文件夹。",
-    "dlVram": "模型约占用 {{vram}} 显存。"
+    "dlVram": "模型约占用 {{vram}} 显存。",
+    "runsOn": "运行于",
+    "customBuild": "自定义构建",
+    "customTitle": "自定义引擎构建",
+    "customNote": "引擎是手动构建的，不是下载的现成版本：工作室不会用官方构建替换它，以免修复丢失。如果确实需要替换，请删除引擎文件夹中的 custom-build.json。",
+    "stageTts": "语音合成",
+    "stageAsr": "识别",
+    "stageSep": "分离",
+    "stageDiar": "说话人分离",
+    "engineTitle": "引擎与模式",
+    "customLocked": "保留自定义构建 — 不安装官方构建"
   },
   "secrets": {
     "orTitle": "OpenRouter 密钥",

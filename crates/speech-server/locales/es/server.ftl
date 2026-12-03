@@ -1223,6 +1223,10 @@ acpp-no-libraries = El motor audio.cpp no puede arrancar: faltan sus bibliotecas
 acpp-no-cuda-build = Está elegida la tarjeta gráfica (CUDA), pero este ordenador no tiene una tarjeta NVIDIA en la que funcione el motor audio.cpp: necesita Maxwell o posterior con el controlador 525 o más nuevo. Elige Vulkan o el procesador en Ajustes → Modelos
 acpp-no-model = El modelo «{ $model }» del motor audio.cpp no está descargado: descárgalo en Ajustes → Modelos
 acpp-error = motor audio.cpp: { $error }
+acpp-custom-build = compilación propia
+acpp-custom-note = El motor se compiló a mano, no se descargó de GitHub: el estudio nunca lo reemplaza por la versión oficial, para no perder la corrección.
+acpp-custom-blocked = Студия не ставит заводскую сборку поверх своей: сначала уберите пометку сборки (файл custom-build.json в папке движка), если замена действительно нужна.
+
 acpp-out-of-memory = Al motor audio.cpp le faltó memoria de vídeo: elige una cuantización de Higgs más ligera en Ajustes → Modelos, acorta el bloque o cierra los programas que usan la tarjeta ({ $error })
 acpp-no-device = Este equipo no tiene el dispositivo elegido para el motor audio.cpp: elige otro dispositivo para la locución o el reconocimiento en Ajustes → Modelos ({ $error })
 update-reason-transcribe-own-ggml = El reconocimiento ya no falla tras la locución con Qwen3-TTS: las bibliotecas del motor tienen nombres propios

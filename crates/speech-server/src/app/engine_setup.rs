@@ -44,6 +44,9 @@ pub struct SetupStatus {
     pub free_bytes: Option<u64>,
     /// Видеокарта и драйвер против требований CUDA 13.
     pub gpu: crate::engines::hw::GpuReport,
+    /// Какая сборка и какой режим стоит на каждой стадии (`tts`, `asr`, `sep`, `diar`): видно, что
+    /// работает, своя ли сборка и что выбрано — «авто» или явно.
+    pub engine_modes: Vec<EngineMode>,
     /// Фоновая закачка (идёт, на паузе, прервана перезапуском, упала или завершилась). Заполняет обработчик.
     pub active: Option<super::downloads::DownloadJob>,
 }
@@ -175,6 +178,7 @@ pub fn setup_status(repo_root: &Path) -> SetupStatus {
         models_dir: mroot.to_string_lossy().to_string(),
         free_bytes: free_bytes(&mroot),
         gpu,
+        engine_modes: engine_modes(repo_root, &mroot),
         active: None,
     }
 }
@@ -213,6 +217,59 @@ fn finish(repo_root: &Path, selected: &[&Component]) -> Value {
     }
     let overall = setup_status(repo_root);
     json!({ "components": results, "ready": overall.ready })
+}
+
+/// Своя ли сборка у компонента: пометка `custom-build.json` в папке сборки.
+pub fn is_custom_build(repo_root: &Path, id: &str) -> bool {
+    use acpp_server::asset::Build;
+    let build = match id {
+        "higgs-engine" => Some(crate::engines::acpp::build()),
+        "audiocpp-cuda13" => Some(Build::Cuda13),
+        "audiocpp-cuda12" => Some(Build::Cuda12),
+        "audiocpp-vulkan" => Some(Build::Vulkan),
+        "audiocpp-cpu" => Some(Build::Cpu),
+        "audiocpp-metal" => Some(Build::Metal),
+        _ => None,
+    };
+    build.is_some_and(|b| crate::engines::acpp::custom_marker(repo_root, b).is_file())
+}
+
+/// Состояние движка для человека: какая сборка работает на каждой стадии, своя ли она и какой
+/// выбран режим. Отдельно от списка компонентов — так видно и «авто», и явный выбор.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EngineMode {
+    /// Стадия: `tts` (озвучка), `asr` (распознавание), `sep` (сепарация), `diar` (диаризация).
+    pub stage: String,
+    /// Что выбрано в настройках: `auto`, `gpu`, `vulkan`, `cpu`.
+    pub choice: String,
+    /// Сборка, которую этот выбор запускает: `CUDA 12.9`, `Vulkan`, `CPU`.
+    pub build: String,
+    /// Папка сборки, чтобы человек мог её найти: `tools/audiocpp-cuda12`.
+    pub folder: String,
+    /// Своя ли сборка (пометка в папке).
+    pub custom: bool,
+}
+
+/// Какая сборка и какой выбор стоят на каждой стадии.
+pub fn engine_modes(repo_root: &Path, models_root: &Path) -> Vec<EngineMode> {
+    let stages = ["tts", "asr", "sep", "diar"];
+    let mut out = Vec::new();
+    for key in stages {
+        let setting = format!("{key}_backend");
+        let choice = crate::engines::models::server_choice(models_root, &setting);
+        let Ok(build) = crate::engines::acpp::build_for_stage(models_root, &setting) else {
+            continue;
+        };
+        out.push(EngineMode {
+            stage: key.to_string(),
+            choice: choice.to_string(),
+            build: crate::engines::acpp::build_label(build).to_string(),
+            folder: format!("tools/{}", build.folder()),
+            custom: crate::engines::acpp::custom_marker(repo_root, build).is_file(),
+        });
+    }
+    out
 }
 
 /// Скачать набор компонентов по id (идемпотентно: целые файлы закреплённой версии пропускаются, уже лежащий

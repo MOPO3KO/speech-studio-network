@@ -172,7 +172,17 @@
     "dlSize": "{{size}} to download, {{need}} needed on disk (with unpacking).",
     "dlFree": "{{free}} free.",
     "dlNoSpace": "Only {{free}} free: free some space or choose another models folder.",
-    "dlVram": "The model takes about {{vram}} of video memory."
+    "dlVram": "The model takes about {{vram}} of video memory.",
+    "runsOn": "runs on",
+    "customBuild": "custom build",
+    "customTitle": "Custom engine build",
+    "customNote": "The engine was built by hand rather than downloaded ready-made: the studio never replaces such a build with the stock one, so a fix is not lost. If you do need the replacement, remove custom-build.json from the engine's folder.",
+    "stageTts": "voicing",
+    "stageAsr": "recognition",
+    "stageSep": "separation",
+    "stageDiar": "diarization",
+    "engineTitle": "Engines and modes",
+    "customLocked": "Custom build kept — stock build not installed"
   },
   "secrets": {
     "orTitle": "OpenRouter key",

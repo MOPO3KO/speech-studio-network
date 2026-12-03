@@ -1229,6 +1229,10 @@ acpp-no-libraries = The audio.cpp engine cannot start: its CUDA libraries are mi
 acpp-no-cuda-build = The graphics card (CUDA) is chosen, but this computer has no NVIDIA card the audio.cpp engine runs on: it needs Maxwell or newer with driver 525 or later. Choose Vulkan or the processor in Settings → Models
 acpp-no-model = The model «{ $model }» of the audio.cpp engine is not downloaded: download it in Settings → Models
 acpp-error = audio.cpp engine: { $error }
+acpp-custom-build = custom build
+acpp-custom-note = The engine was built by hand, not downloaded from GitHub: the studio never replaces such a build with the stock one, so a fix is not lost.
+acpp-custom-blocked = Студия не ставит заводскую сборку поверх своей: сначала уберите пометку сборки (файл custom-build.json в папке движка), если замена действительно нужна.
+
 acpp-out-of-memory = The audio.cpp engine ran out of video memory: choose a lighter Higgs quantization in Settings → Models, shorten the block or close programs that use the card ({ $error })
 acpp-no-device = This computer has no device the audio.cpp engine was set to: choose another device for voicing or recognition in Settings → Models ({ $error })
 update-reason-transcribe-own-ggml = Recognition no longer fails after voicing with Qwen3-TTS: the engine's libraries got names of their own

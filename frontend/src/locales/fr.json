@@ -172,7 +172,17 @@
     "dlSize": "{{size}} à télécharger, {{need}} nécessaires sur le disque (avec la décompression).",
     "dlFree": "{{free}} libres.",
     "dlNoSpace": "Seulement {{free}} libres : libérez de la place ou choisissez un autre dossier de modèles.",
-    "dlVram": "Le modèle occupe environ {{vram}} de mémoire vidéo."
+    "dlVram": "Le modèle occupe environ {{vram}} de mémoire vidéo.",
+    "runsOn": "tourne sur",
+    "customBuild": "compilation personnelle",
+    "customTitle": "Compilation personnelle du moteur",
+    "customNote": "Le moteur a été compilé à la main plutôt que téléchargé tout prêt : le studio ne le remplace jamais par la version officielle, pour ne pas perdre la correction. Si le remplacement est vraiment nécessaire, supprimez custom-build.json du dossier du moteur.",
+    "stageTts": "synthèse",
+    "stageAsr": "reconnaissance",
+    "stageSep": "séparation",
+    "stageDiar": "diarisation",
+    "engineTitle": "Moteurs et modes",
+    "customLocked": "Compilation personnelle conservée ; la version officielle n'est pas installée"
   },
   "secrets": {
     "orTitle": "Clé OpenRouter",

@@ -1837,6 +1837,9 @@ pub struct ComponentStatus {
     pub fits_vram: Option<bool>,
     /// Программа (id из CONTRACT.md), у которой файл компонента взят в этом запуске вместо закачки.
     pub taken_from: Option<String>,
+    /// Своя сборка движка на диске (пометка `custom-build.json` рядом с программой); None — заводская.
+    /// Пока она есть, студия не заменяет папку заводской сборкой.
+    pub custom: Option<crate::engines::acpp::CustomBuild>,
 }
 
 /// A program's name by its id (CONTRACT.md, "Program ids").
